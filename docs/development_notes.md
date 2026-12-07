@@ -677,3 +677,19 @@ So the movie is drawn in a shown figure again, as in beta1, and looks the same a
 `testPostProcessButton/movieWindowShownWithProgressBar` checks that the movie window and the progress bar are shown
 with either setting and that the movie is 1000×500. `resultsWindowMinimizedWhileWriting` checks that the Results
 window is minimized during Write One and restored afterwards.
+
+
+## "Run in the background" no longer applies to post-processing (2026-12-07)
+
+With the movie drawn in a shown window again, post-processing has no use for "Run in the background". The
+post-processing part of the two entries above is removed:
+- The main window's checkbox is back to how it was: off by default, enabled once images are loaded, and only for the
+  analysis.
+- The Results window's checkbox is removed, and the Write One / Save Parameters / Write All buttons have their
+  earlier widths.
+- No window is minimized while movies are written. `createNewMovie_post`, `postProcessingGUI` and
+  `sphinctalyzerOutput` no longer take the setting.
+
+Kept: the progress bar for each movie, the 1000×500 movie figure and frames, drawing into the movie's own axes, and
+hiding the movie figure before it is deleted. `testPostProcessButton/movieWindowShownWithProgressBar` checks the movie
+window and the progress bar; the two tests of the checkbox were removed.

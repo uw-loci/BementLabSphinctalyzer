@@ -1,9 +1,4 @@
-function sphinctalyzerOutput(objarray, runInBackgroundFlag)
-    % runInBackgroundFlag: initial value of "Run in the background" (default 1),
-    % passed on from the main window
-    if nargin < 2
-        runInBackgroundFlag = 1;
-    end
+function sphinctalyzerOutput(objarray)
     % display GUI with:
     % - normalization and microns per pixel parameters
     % - movie plot options
@@ -22,7 +17,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
     readFunction = {@bf_reader, @circle_reader, @movie_reader};
     defaultPeakSearchingRadius = getDefaultPeakSearchingRadius();
     advancedOptions = struct('peakSearchingRadius',defaultPeakSearchingRadius,'velocityStartStop',[],'closingCheckpoint',[0.667 0.500 0.333],'closingCheckBasis','position', ...
-        'movieFontSize',getDefaultMovieFontSize(), 'runInBackgroundFlag',runInBackgroundFlag);
+        'movieFontSize',getDefaultMovieFontSize());
     dataPlotFig = [];    % handle for the floating 'Data over time' figure
     currentExcelSavename = 'Results_1.xlsx';  % tracks which Results file is active
     xlsChannelNames = {};  % channel names read from the active Excel results file
@@ -304,10 +299,9 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
 
          %create three buttons write one, save Post-parameters, and write
          %all
-         gap2Edge = 0.02;
-         buttonWidth = 0.215;
-         backgroundWidth = 0.27;   % "Run in the background" checkbox after the buttons
-         buttonGap = (1-3*buttonWidth-backgroundWidth-2*gap2Edge)/3;
+         gap2Edge = 0.025;
+         buttonWidth = 0.30;
+         buttonGap = (1-3*buttonWidth-2*gap2Edge)/2;
          %write single movie button 
          writeMovieButton = uicontrol('Parent',movieVelocityOptions, ...
              'Style','pushbutton', ...
@@ -334,16 +328,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                  'Choose to create new results or overwrite Results_1.']),...
              'Position',[gap2Edge+2*buttonWidth+2*buttonGap 0.01 buttonWidth 0.075], ...
              'Callback',@(h,e) runCallback(@write_movies,'Write All Movies',h,e));
-         % movies are drawn in a hidden window when checked (a progress bar shows how far it is)
-         runInBackgroundBox = uicontrol('Parent',movieVelocityOptions, ...
-             'Style','checkbox', ...
-             'String','Run in the background', ...
-             'Value',runInBackgroundFlag, ...
-             'Units', 'Normalized', ...
-             'Tooltip',sprintf(['Minimize this window while movies are written (Write One, Write All).\n' ...
-                 'A progress bar shows how far it is. Starts with the setting of the main window.']),...
-             'Position',[gap2Edge+3*buttonWidth+3*buttonGap 0.01 backgroundWidth 0.075], ...
-             'Callback',@(h,e) runCallback(@(src,~) set_run_in_background(src),'Run in the Background',h,e));
  
     %view options panel
     viewOptionsPanel = uipanel('Parent',guiCtrl, ...
@@ -876,7 +860,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
             [ParentFolderPath] = fileparts(obj.filePath);
             [ParentFolderPath] = fileparts(ParentFolderPath);
             movieIndex = length(obj.moviePaths)+1;
-            restoreWindow = minimizeWhileWriting(); %#ok<NASGU>
             SphinctalyzerMoviePlotterMulti(ParentFolderPath, ...
                 obj.channelColors, ...
                 obj.axesNames, ...
@@ -891,7 +874,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                 obj.imageName,...
                 obj.velocityStartStop,...
                 advancedOptions)
-            clear restoreWindow
             newMoviePath = strrep(obj.moviePaths{1},'Results_1',strcat('Results_',(num2str(length(obj.moviePaths) + 1))));
             obj.moviePaths = [obj.moviePaths; newMoviePath];
             current = get(viewerSelectionTable, 'String');
@@ -971,7 +953,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                 obj = objarray(currentObj);
                 [ParentFolderPath] = fileparts(obj.filePath);
                 [ParentFolderPath] = fileparts(ParentFolderPath);
-                restoreWindow = minimizeWhileWriting(); %#ok<NASGU>
                 SphinctalyzerMoviePlotterMulti(ParentFolderPath, ...
                     obj.channelColors, ...
                     obj.axesNames, ...
@@ -986,7 +967,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                     obj.imageName,...
                     obj.velocityStartStop,...
                     advancedOptions)
-                clear restoreWindow
 
                 % update the viewer
                 set(viewerSelectionTable,'Value',str2double(movieIndex) + 2)
@@ -1008,16 +988,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                 set(labelTitle, 'String', sprintf('Current Frame = %d/%d', iTimepoint + obj.timepointStart - 1, obj.nTimepoints))
                 show_movie_written(obj.moviePaths{str2double(movieIndex)}, fullfile(ParentFolderPath,'sphincRedo',excelSavename))
             end
-        end
-    end
-
-    function restoreWindow = minimizeWhileWriting()
-        % with "Run in the background", minimize this window while movies are
-        % written; it is restored when the returned object is cleared
-        restoreWindow = [];
-        if advancedOptions.runInBackgroundFlag == 1
-            guiCtrl.WindowState = 'minimized';
-            restoreWindow = onCleanup(@() restoreWindowState(guiCtrl));
         end
     end
 
@@ -1071,7 +1041,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
         % each movie is written separately so one failure does not stop the others
         written = {};
         failed = {};
-        restoreWindow = minimizeWhileWriting(); %#ok<NASGU>
         progress = waitbar(0, 'Writing movies...', 'Name', 'Write All Movies');
         for j = 1:length(processedPaths)
             movieFolder = folderNames{j};
@@ -1082,7 +1051,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
             try
                 if createNew
                     movieIndex = nextIndexes(j);
-                    createNewMovie_post(processedPaths{j}, movieIndex, advancedOptions.runInBackgroundFlag);
+                    createNewMovie_post(processedPaths{j}, movieIndex);
                     newMovie = dir(fullfile(processedPaths{j},'sphincRedo',sprintf('*_scan_movietalyzerResults_%d.avi', movieIndex)));
                     newMovie(strncmp({newMovie.name},'._',2)) = [];
                     if ~isempty(newMovie)
@@ -1097,9 +1066,9 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                     movieIndex = 1;
                     if exist(fullfile(processedPaths{j},'sphincRedo','Results_1.xlsx'),'file') ~=2 % if first file does not exit
                         disp('create the first results file using the previous saved parameters')
-                        createNewMovie_post(processedPaths{j}, 1, advancedOptions.runInBackgroundFlag); % create the first file using the previously saved parameters
+                        createNewMovie_post(processedPaths{j}); % create the first file using the previously saved parameters
                     end
-                    createNewMovie_post(processedPaths{j}, 1, advancedOptions.runInBackgroundFlag);
+                    createNewMovie_post(processedPaths{j});
                 end
                 written{end+1} = sprintf('%s: Results_%d', movieFolder, movieIndex); %#ok<AGROW>
             catch movieError
@@ -1108,7 +1077,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
             end
         end
         if isvalid(progress), delete(progress); end
-        clear restoreWindow
         summary = [{sprintf('Movies written: %d of %d', numel(written), length(processedPaths))}; shortList(written(:))];
         if isempty(failed)
             msgbox(summary, 'Write All Movies')
@@ -1454,10 +1422,6 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
         obj = objarray(currentObj);
     end
     
-    function set_run_in_background(hObject)
-        advancedOptions.runInBackgroundFlag = get(hObject,'Value');
-    end
-
     function get_movie_font_size(hObject, event)
         [fontSize, isValid] = movieFontSizeOption(get(hObject,'String'));
         if ~isValid
@@ -2243,11 +2207,4 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
         end
     end
 
-end
-
-function restoreWindowState(window)
-% bring a window back after it was minimized while movies were written
-if isvalid(window)
-    window.WindowState = 'normal';
-end
 end

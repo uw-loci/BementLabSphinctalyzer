@@ -1,19 +1,14 @@
-function createNewMovie_post(outputPath, movieIndex, runInBackgroundFlag)
+function createNewMovie_post(outputPath, movieIndex)
 %creat new movie use post-processing parameters
 %use parameters in the results file or default mat file to upate parameters
 %movieIndex: number of the results to write (Results_<movieIndex>.xlsx and
 %movie _<movieIndex>.avi), 1 by default (overwrites the first results)
-%runInBackgroundFlag: 1 to draw the movie in a hidden window (default 0)
 if nargin < 2
     movieIndex = 1;
-end
-if nargin < 3
-    runInBackgroundFlag = 0;
 end
 matFilePath = outputPath;
 [processingParameters, advancedOptions] = get_postParameters(matFilePath);
 obj = processingParameters;
-advancedOptions.runInBackgroundFlag = runInBackgroundFlag;
 
 ParentFolderPath = outputPath;
 SphinctalyzerMoviePlotterMulti(ParentFolderPath, ...

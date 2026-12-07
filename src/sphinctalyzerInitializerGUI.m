@@ -56,11 +56,8 @@ function sphinctalyzerInitializerGUI
         'Style','checkbox', ...
         'String','Run in the background', ...
         'FontSize', 11, ...
-        'Enable', 'on', ...
-        'Value', 1, ...
-        'Tooltip', sprintf(['Minimize this window and hide the analysis windows while images are analyzed.\n' ...
-            'Also applies to Post Process: this window is minimized while the movies are written,\n' ...
-            'and a progress bar shows how far each movie is.']), ...
+        'Enable', 'off', ...
+        'Value', 0, ...
         'Units', 'normalized', ...
         'Position', [0.67 0 0.2 0.05]);
 
@@ -553,25 +550,21 @@ function sphinctalyzerInitializerGUI
                     disp('Loading post-processing parameters saved in Results_1.xlsx file or default parameters for creating new movies...')
                     % each movie is written separately so one failure does not stop the others
                     failed = {};
-                    if runInBackgroundFlag.Value == 1
-                        guiCtrl.WindowState = 'minimized';
-                    end
                     for j = 1:length(processedPaths)
                         %create new results for each movie using loaded parameters
                         fprintf('Movie creation: %d/%d \n',j,length(processedPaths));
                         try
                             if exist(fullfile(processedPaths{j},'sphincRedo','Results_1.xlsx'),'file') ~=2 % if first file does not exit
                                 disp('create the first results file using the previous saved parameters')
-                                createNewMovie_post(processedPaths{j}, 1, runInBackgroundFlag.Value); % create the first file using the previously saved parameters
+                                createNewMovie_post(processedPaths{j}); % create the first file using the previously saved parameters
                             end
-                            createNewMovie_post(processedPaths{j}, 1, runInBackgroundFlag.Value);
+                            createNewMovie_post(processedPaths{j});
                         catch movieError
                             [~, movieFolder, movieFolderExt] = fileparts(processedPaths{j});
                             fprintf(2, 'Post-Process, %s%s: %s \n', movieFolder, movieFolderExt, getReport(movieError, 'extended', 'hyperlinks', 'off'));
                             failed{end+1} = sprintf('%s%s: %s', movieFolder, movieFolderExt, movieError.message); %#ok<AGROW>
                         end
                     end
-                    guiCtrl.WindowState = 'normal';
                     if ~isempty(failed)
                         uiwait(errordlg([{sprintf('Movies written: %d of %d', length(processedPaths)-numel(failed), length(processedPaths))}, ...
                             {''}, {'Not written:'}, failed], 'Post-Process'))
@@ -581,7 +574,7 @@ function sphinctalyzerInitializerGUI
                     disp('No new movie created the post-processing. Launch the post-processing GUI.')
             end
 
-            postProcessingGUI(processedPaths, runInBackgroundFlag.Value)
+            postProcessingGUI(processedPaths)
         catch postProcessError
             fprintf(2, 'Post-Process: %s \n', getReport(postProcessError, 'extended', 'hyperlinks', 'off'));
             errordlg(sprintf('Post-processing could not be opened.\n\nError: %s', postProcessError.message), 'Post-Process')

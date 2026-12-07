@@ -1,8 +1,4 @@
-function postProcessingGUI(selpaths, runInBackgroundFlag)
-    % runInBackgroundFlag: initial value of the window's "Run in the background" (default 1)
-    if nargin < 2
-        runInBackgroundFlag = 1;
-    end
+function postProcessingGUI(selpaths)
     numSelPaths = length(selpaths);
     imgarray(1:numSelPaths) = Image(0,1,0,3,1,1,3,0,8,0,0, ...
                 'gray',6,{'Distance (microns) from wound center','Normalized Gray Value'}, ...
@@ -66,7 +62,7 @@ function postProcessingGUI(selpaths, runInBackgroundFlag)
         imgarray(i).nChannels = parameters.nChannels;
     end
     objarray = imgarray;
-    sphinctalyzerOutput(objarray, runInBackgroundFlag)
+    sphinctalyzerOutput(objarray)
 end
 
 function folder = sphincdataParent(pathIn)

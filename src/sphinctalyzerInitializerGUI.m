@@ -56,8 +56,10 @@ function sphinctalyzerInitializerGUI
         'Style','checkbox', ...
         'String','Run in the background', ...
         'FontSize', 11, ...
-        'Enable', 'off', ...
-        'Value', 0, ...
+        'Enable', 'on', ...
+        'Value', 1, ...
+        'Tooltip', sprintf(['Hide the windows that show the analysis and the movies while they are made.\n' ...
+            'Also applies to Post Process (the movie window is hidden; a progress bar shows how far it is).']), ...
         'Units', 'normalized', ...
         'Position', [0.67 0 0.2 0.05]);
 
@@ -533,6 +535,13 @@ function sphinctalyzerInitializerGUI
                     outputDir), 'Post-Process')
                 return
             end
+            % results are opened from <image folder>/Sphincdata/Output_<date>
+            if isempty(regexp(outputDir, '[\\/]Sphincdata[\\/]', 'once'))
+                errordlg(sprintf(['%s is not inside a Sphincdata folder.\n\n' ...
+                    'Choose an Output folder inside <image folder>/Sphincdata, where the analysis saved it.'], ...
+                    outputDir), 'Post-Process')
+                return
+            end
             % update previously processed images
             answerPost = questdlg('Overwrite Results_1 using parameters saved in parameters_post.xlsx or Results_1.xlsx file or default parameters file?', ...
                 'Verify post-processing movie creation', ...
@@ -549,9 +558,9 @@ function sphinctalyzerInitializerGUI
                         try
                             if exist(fullfile(processedPaths{j},'sphincRedo','Results_1.xlsx'),'file') ~=2 % if first file does not exit
                                 disp('create the first results file using the previous saved parameters')
-                                createNewMovie_post(processedPaths{j}); % create the first file using the previously saved parameters
+                                createNewMovie_post(processedPaths{j}, 1, runInBackgroundFlag.Value); % create the first file using the previously saved parameters
                             end
-                            createNewMovie_post(processedPaths{j});
+                            createNewMovie_post(processedPaths{j}, 1, runInBackgroundFlag.Value);
                         catch movieError
                             [~, movieFolder, movieFolderExt] = fileparts(processedPaths{j});
                             fprintf(2, 'Post-Process, %s%s: %s \n', movieFolder, movieFolderExt, getReport(movieError, 'extended', 'hyperlinks', 'off'));
@@ -567,7 +576,7 @@ function sphinctalyzerInitializerGUI
                     disp('No new movie created the post-processing. Launch the post-processing GUI.')
             end
 
-            postProcessingGUI(processedPaths)
+            postProcessingGUI(processedPaths, runInBackgroundFlag.Value)
         catch postProcessError
             fprintf(2, 'Post-Process: %s \n', getReport(postProcessError, 'extended', 'hyperlinks', 'off'));
             errordlg(sprintf('Post-processing could not be opened.\n\nError: %s', postProcessError.message), 'Post-Process')

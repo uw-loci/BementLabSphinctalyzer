@@ -1,4 +1,8 @@
-function postProcessingGUI(selpaths)
+function postProcessingGUI(selpaths, runInBackgroundFlag)
+    % runInBackgroundFlag: initial value of the window's "Run in the background" (default 1)
+    if nargin < 2
+        runInBackgroundFlag = 1;
+    end
     numSelPaths = length(selpaths);
     imgarray(1:numSelPaths) = Image(0,1,0,3,1,1,3,0,8,0,0, ...
                 'gray',6,{'Distance (microns) from wound center','Normalized Gray Value'}, ...
@@ -10,28 +14,26 @@ function postProcessingGUI(selpaths)
         catch
             error('PLEASE SELECT A VALID DATA FOLDER.');
         end
-        % check if the name of the original image folder is changed
-        if i == 1
-            filePath_post_index = strfind(selpaths{i},'Sphincdata');
-            filePath_post = selpaths{i}(1:filePath_post_index-1);
-            filePath_original_index = strfind(parameters.filePath,'Sphincdata');
-            filePath_original = parameters.filePath(1:filePath_original_index-1);
-            if strcmp(filePath_original,filePath_post)== 1
-                fprintf('The orignal movie directory is not moved or renamed after the previous analysis \n')
-                fprintf( '   The original movie path is %s \n',filePath_original)
-                filePath_changedFlag = 0;
-            else
-                fprintf(['The orignal movie directory is moved or renamed after the previous analysis \n' ...
-                    '   The original movie path is %s \n' ...
-                    '   The movie path in the post-processing is %s \n'],filePath_original,filePath_post)
-                filePath_changedFlag = 1;
-            end
+        % results folders are <image folder>/Sphincdata/Output_<date>/data_<image>;
+        % take the paths from the chosen folder, which may have been moved or
+        % renamed since the analysis (e.g. the image folder on another computer)
+        imageFolder = sphincdataParent(selpaths{i});
+        if isempty(imageFolder)
+            error(['%s is not inside a Sphincdata folder.\n' ...
+                'Choose an Output folder inside <image folder>/Sphincdata.'], selpaths{i});
         end
-        if filePath_changedFlag == 1
-            parameters.filePath = strrep(parameters.filePath,filePath_original,filePath_post);
-            parameters.imagePath = filePath_post;
-            parameters.moviePaths = strrep(parameters.moviePaths,filePath_original,filePath_post);
+        originalFolder = sphincdataParent(parameters.filePath);
+        if ~strcmp(fullfile(originalFolder), fullfile(imageFolder))
+            fprintf('Results folder moved since the analysis: %s \n   now in %s \n', originalFolder, imageFolder)
         end
+        parameters.filePath = fullfile(selpaths{i},'sphinc','sphinctalyzerResults.mat');
+        parameters.imagePath = [imageFolder filesep];
+        moviePaths = cellstr(parameters.moviePaths);
+        for k = 1:numel(moviePaths)
+            movieName = regexp(moviePaths{k}, '[^\\/]+$', 'match', 'once');
+            moviePaths{k} = fullfile(selpaths{i},'sphincRedo',movieName);
+        end
+        parameters.moviePaths = moviePaths(:);
 
         imgarray(i) = Image(parameters.cellArray, ...
             parameters.timepointStart, ...
@@ -64,4 +66,16 @@ function postProcessingGUI(selpaths)
         imgarray(i).nChannels = parameters.nChannels;
     end
     objarray = imgarray;
-    sphinctalyzerOutput(objarray)
+    sphinctalyzerOutput(objarray, runInBackgroundFlag)
+end
+
+function folder = sphincdataParent(pathIn)
+% the folder that contains the Sphincdata folder in pathIn ('' if none);
+% '/' and '\' are both accepted, so results analyzed on another system work
+idx = regexp(pathIn, '[\\/]Sphincdata([\\/]|$)');
+if isempty(idx)
+    folder = '';
+else
+    folder = pathIn(1:idx(end)-1);
+end
+end

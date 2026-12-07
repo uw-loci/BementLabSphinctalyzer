@@ -391,53 +391,68 @@ end
 writerObj = VideoWriter(fullfile(savepath,strcat([savename,'.avi'])));
 set(writerObj,'FrameRate',frmrate*InterpolationFrames);
 open(writerObj);
-% set the figure visibility
+% the movie figure is hidden when running in the background; a progress
+% bar shows how far the movie is
+% created at the movie size, so every frame has the same size (a size set
+% later is applied with a delay, and the first frame could be smaller)
 if advancedOptions.runInBackgroundFlag == 1
-    gcf1 = figure('Visible','off');
+    gcf1 = figure('Visible','off','Units','pixels','Position',[1 1 1000 500]);
 else
-    gcf1 = figure;
+    gcf1 = figure('Units','pixels','Position',[1 1 1000 500]);
 end
+nFrames = size(Zr,1);
+progressName = strrep(excelSavename,'.xlsx','');
+fprintf('Writing movie %s (%d frames) \n', [savename '.avi'], nFrames);
+progress = waitbar(0, sprintf('%s: frame 0 of %d', progressName, nFrames), 'Name', 'Writing Movie');
+closeProgress = onCleanup(@() hideAndDelete(progress));
+drawnow
+% draw only into this figure's own axes: another window can become the
+% current figure while the frames are written (a click, a closing dialog)
+ax = axes('Parent',gcf1);
 for i= 1:size(Zr,1)
-    hold off
+    if isvalid(progress)
+        waitbar(i/nFrames, progress, sprintf('%s: frame %d of %d', progressName, i, nFrames));
+    end
+    hold(ax,'off')
     for j = 1:size(ChannelStrings,1)
-    eval(['plot(x,IntensityOut.',(matlab.lang.makeValidName(ChannelStrings{j})),'(i,:),''color'', [',num2str(ColorMat{j}),'] ,''linewidth'',4)'])%./(max(ImageOutputs.valyred{i})-median(ImageOutputs.valyred{i})),'r','LineWidth',4);%./max(valval1{i})
-    hold on
+    plot(ax, x, IntensityOut.(matlab.lang.makeValidName(ChannelStrings{j}))(i,:), 'Color', ColorMat{j}, 'LineWidth', 4)
+    hold(ax,'on')
     end
     set(gcf1,'Position',[1 1 1000 500]);
     fontPoints = movieFontSize(advancedOptions.movieFontSize, gcf1); % same fraction of the figure on every computer
     if guiInput == 1
-        xlim(gca,[xmin, xmax])
-        ylim(gca,[yMinStepMax(1),yMinStepMax(3)])
-        set(gca,'YTick',yMinStepMax(1):yMinStepMax(2):yMinStepMax(3))
-        set(gca,'XTick',xmin:round(xMinStepMax(2)/micronsPerPixel):xmax)
-        set(gca,'XTickLabel',xMinStepMax(1):xMinStepMax(2):xMinStepMax(3))
-        set(gca,'XDir','reverse') % keep wound center (0) on the right, as in previous versions
-        set(gca,'FontSize',fontPoints)
-        set(gca,'FontName','Arial','FontWeight','bold')
-        xlabel(sprintf('%s \nTime = %.1f %s', xAxisTitle,(((min(Range)-TimeZeroFrame)+(i-1)/InterpolationFrames)*TimePerFrame),TimeUnit))
+        xlim(ax,[xmin, xmax])
+        ylim(ax,[yMinStepMax(1),yMinStepMax(3)])
+        set(ax,'YTick',yMinStepMax(1):yMinStepMax(2):yMinStepMax(3))
+        set(ax,'XTick',xmin:round(xMinStepMax(2)/micronsPerPixel):xmax)
+        set(ax,'XTickLabel',xMinStepMax(1):xMinStepMax(2):xMinStepMax(3))
+        set(ax,'XDir','reverse') % keep wound center (0) on the right, as in previous versions
+        set(ax,'FontSize',fontPoints)
+        set(ax,'FontName','Arial','FontWeight','bold')
+        xlabel(ax,sprintf('%s \nTime = %.1f %s', xAxisTitle,(((min(Range)-TimeZeroFrame)+(i-1)/InterpolationFrames)*TimePerFrame),TimeUnit))
     else
-        xlim(gca,[xmin xmax]);
-        set(gca,'XDir','reverse') % keep wound center (0) on the right, as in previous versions
-        ylim(gca,ylims);
-        set(gca,'YTick',yticks)
-        set(gca,'YTickLabel',yticks)
-        set(gca,'FontSize',fontPoints)
-        set(gca,'FontName','Arial','FontWeight','bold')
-        xlabel(sprintf('%s \nTime = %.1f %s', xAxisTitle,(((min(Range)-TimeZeroFrame)+(i-1)/InterpolationFrames)*TimePerFrame),TimeUnit))
+        xlim(ax,[xmin xmax]);
+        set(ax,'XDir','reverse') % keep wound center (0) on the right, as in previous versions
+        ylim(ax,ylims);
+        set(ax,'YTick',yticks)
+        set(ax,'YTickLabel',yticks)
+        set(ax,'FontSize',fontPoints)
+        set(ax,'FontName','Arial','FontWeight','bold')
+        xlabel(ax,sprintf('%s \nTime = %.1f %s', xAxisTitle,(((min(Range)-TimeZeroFrame)+(i-1)/InterpolationFrames)*TimePerFrame),TimeUnit))
         if micronsPerPixel ~= 1
-            set(gca,'XTickLabel',LabelConverter((cellfun(@str2num, get(gca,'XTickLabel')).*micronsPerPixel)))
+            set(ax,'XTickLabel',LabelConverter((cellfun(@str2num, get(ax,'XTickLabel')).*micronsPerPixel)))
         end
     end
-    lgd = legend(ChannelStrings,'Location',legendLocation,'FontSize',fontPoints,'FontName','Arial');
+    lgd = legend(ax,ChannelStrings,'Location',legendLocation,'FontSize',fontPoints,'FontName','Arial');
     set(gcf1, 'Color', 'w')
-    set(gca, 'Color', 'w')
-    ylabel(ystring)
+    set(ax, 'Color', 'w')
+    ylabel(ax,ystring)
     if guiInput == 1
         if darkBackgroundFlag == 1
             set(gcf1, 'Color', 'k')
-            set(gca, 'Color', 'k')
-            set(gca, 'XColor', [1 1 1])
-            set(gca, 'YColor', [1 1 1])
+            set(ax, 'Color', 'k')
+            set(ax, 'XColor', [1 1 1])
+            set(ax, 'YColor', [1 1 1])
             lgd.Color = [0 0 0];
             lgd.TextColor = [1 1 1];
         end
@@ -449,16 +464,23 @@ for i= 1:size(Zr,1)
     %'FitBoxToText','off','FontName','Arial','FontSize',24,'HorizontalAlignment','Center','BackgroundColor',[1 1 1]);
     pause(.01)
     frame=getframe(gcf1);
-    % for debugging, if figure is shown in different diplays with different
-    % resolution, the frame size will probably change, and will casue error
-    % fprintf('%d: frame size-%dx%d
-    % \n',i,size(frame.cdata,1),size(frame.cdata,2)) 10
+    % every frame at the movie size (1000x500): a hidden figure, or a high
+    % resolution display, can capture it at a multiple of that size
+    if ~isequal(size(frame.cdata,[1 2]), [500 1000])
+        frame.cdata = imresize(frame.cdata, [500 1000]);
+    end
     writeVideo(writerObj,frame);
 end
 %MovieWriter
 close(writerObj);
 % movefile([savename,'.avi'],savepath);
-close(gcf1)
+% hidden before it is deleted: deleting a visible figure can deadlock MATLAB
+% on macOS when the system handles a window focus change at the same moment
+hideAndDelete(gcf1)
+if isvalid(progress)
+    waitbar(1, progress, sprintf('Saving %s...', excelSavename));
+end
+fprintf('Saving %s \n', excelSavename);
 %save parameters to the excel file
 parameters_post = cell(18,4); % add searchingRadius, closingCheckpoint, channelNames, closingCheckBasis and movieFontSize
 parameters_post{1,1} = 'Channel Colors';
@@ -819,4 +841,13 @@ writecell({savenamecrop},[savepath, excelSavename],'Sheet','Closing Velocity and
 
 fprintf('Created output results file: %s \n', fullfile([savepath, excelSavename]));
 LineNo=LineNo+size(ChannelStrings,1);
+end
+
+function hideAndDelete(figures)
+% hide figures before deleting them (see the movie figure above)
+figures = figures(isgraphics(figures));
+if isempty(figures), return; end
+set(figures,'Visible','off');
+drawnow
+delete(figures);
 end

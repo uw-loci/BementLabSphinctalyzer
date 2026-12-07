@@ -1,4 +1,9 @@
-function sphinctalyzerOutput(objarray)
+function sphinctalyzerOutput(objarray, runInBackgroundFlag)
+    % runInBackgroundFlag: initial value of "Run in the background" (default 1),
+    % passed on from the main window
+    if nargin < 2
+        runInBackgroundFlag = 1;
+    end
     % display GUI with:
     % - normalization and microns per pixel parameters
     % - movie plot options
@@ -17,11 +22,12 @@ function sphinctalyzerOutput(objarray)
     readFunction = {@bf_reader, @circle_reader, @movie_reader};
     defaultPeakSearchingRadius = getDefaultPeakSearchingRadius();
     advancedOptions = struct('peakSearchingRadius',defaultPeakSearchingRadius,'velocityStartStop',[],'closingCheckpoint',[0.667 0.500 0.333],'closingCheckBasis','position', ...
-        'movieFontSize',getDefaultMovieFontSize());
+        'movieFontSize',getDefaultMovieFontSize(), 'runInBackgroundFlag',runInBackgroundFlag);
     dataPlotFig = [];    % handle for the floating 'Data over time' figure
     currentExcelSavename = 'Results_1.xlsx';  % tracks which Results file is active
     xlsChannelNames = {};  % channel names read from the active Excel results file
     xlsFrameNums    = [];  % frame numbers read from column B of the active Excel results file
+    lastResultsWarning = '';  % results file last reported as missing or unreadable (reported once)
     % display GUI
     defaultBackground = get(0,'defaultUicontrolBackgroundColor');
     guiCtrl = figure('Resize','on', ...
@@ -298,9 +304,10 @@ function sphinctalyzerOutput(objarray)
 
          %create three buttons write one, save Post-parameters, and write
          %all
-         gap2Edge = 0.025;
-         buttonWidth = 0.30;
-         buttonGap = (1-3*buttonWidth-2*gap2Edge)/2;
+         gap2Edge = 0.02;
+         buttonWidth = 0.215;
+         backgroundWidth = 0.27;   % "Run in the background" checkbox after the buttons
+         buttonGap = (1-3*buttonWidth-backgroundWidth-2*gap2Edge)/3;
          %write single movie button 
          writeMovieButton = uicontrol('Parent',movieVelocityOptions, ...
              'Style','pushbutton', ...
@@ -327,6 +334,16 @@ function sphinctalyzerOutput(objarray)
                  'Choose to create new results or overwrite Results_1.']),...
              'Position',[gap2Edge+2*buttonWidth+2*buttonGap 0.01 buttonWidth 0.075], ...
              'Callback',@(h,e) runCallback(@write_movies,'Write All Movies',h,e));
+         % movies are drawn in a hidden window when checked (a progress bar shows how far it is)
+         runInBackgroundBox = uicontrol('Parent',movieVelocityOptions, ...
+             'Style','checkbox', ...
+             'String','Run in the background', ...
+             'Value',runInBackgroundFlag, ...
+             'Units', 'Normalized', ...
+             'Tooltip',sprintf(['Write movies in a hidden window (Write One, Write All).\n' ...
+                 'A progress bar shows how far it is. Starts with the setting of the main window.']),...
+             'Position',[gap2Edge+3*buttonWidth+3*buttonGap 0.01 backgroundWidth 0.075], ...
+             'Callback',@(h,e) runCallback(@(src,~) set_run_in_background(src),'Run in the Background',h,e));
  
     %view options panel
     viewOptionsPanel = uipanel('Parent',guiCtrl, ...
@@ -1050,7 +1067,7 @@ function sphinctalyzerOutput(objarray)
             try
                 if createNew
                     movieIndex = nextIndexes(j);
-                    createNewMovie_post(processedPaths{j}, movieIndex);
+                    createNewMovie_post(processedPaths{j}, movieIndex, advancedOptions.runInBackgroundFlag);
                     newMovie = dir(fullfile(processedPaths{j},'sphincRedo',sprintf('*_scan_movietalyzerResults_%d.avi', movieIndex)));
                     newMovie(strncmp({newMovie.name},'._',2)) = [];
                     if ~isempty(newMovie)
@@ -1065,9 +1082,9 @@ function sphinctalyzerOutput(objarray)
                     movieIndex = 1;
                     if exist(fullfile(processedPaths{j},'sphincRedo','Results_1.xlsx'),'file') ~=2 % if first file does not exit
                         disp('create the first results file using the previous saved parameters')
-                        createNewMovie_post(processedPaths{j}); % create the first file using the previously saved parameters
+                        createNewMovie_post(processedPaths{j}, 1, advancedOptions.runInBackgroundFlag); % create the first file using the previously saved parameters
                     end
-                    createNewMovie_post(processedPaths{j});
+                    createNewMovie_post(processedPaths{j}, 1, advancedOptions.runInBackgroundFlag);
                 end
                 written{end+1} = sprintf('%s: Results_%d', movieFolder, movieIndex); %#ok<AGROW>
             catch movieError
@@ -1421,6 +1438,10 @@ function sphinctalyzerOutput(objarray)
         obj = objarray(currentObj);
     end
     
+    function set_run_in_background(hObject)
+        advancedOptions.runInBackgroundFlag = get(hObject,'Value');
+    end
+
     function get_movie_font_size(hObject, event)
         [fontSize, isValid] = movieFontSizeOption(get(hObject,'String'));
         if ~isValid
@@ -1710,6 +1731,12 @@ function sphinctalyzerOutput(objarray)
         % closing velocity, checkpoint frames and the actual open fraction at
         % each checkpoint frame (rows found by their labels)
         closingVelocityLocation = xlsSheets{6};
+        if isempty(closingVelocityLocation)   % no valid results file
+            for b = 1:obj.nChannels
+                imageSliderDataPanel.Data{7, b} = 'N/A';
+            end
+            return
+        end
         rowLabels = closingVelocityLocation(:,1);
         isLabel = cellfun(@(x) ischar(x) || isstring(x), rowLabels);
         checkpointRows = find(isLabel & startsWith(string(rowLabels),'frame at'));
@@ -1747,8 +1774,13 @@ function sphinctalyzerOutput(objarray)
         [ParentFolderPath] = fileparts(obj.filePath);
         [ParentFolderPath] = fileparts(ParentFolderPath);
         currentExcelSavename = excelSavename;  % keep save name in sync
+        xlsSheets = cell(1,7);   % stays empty if the file cannot be read
+        xlsFrameNums = [];
+        xlsPath = fullfile(ParentFolderPath,'sphincRedo',excelSavename);
         try
-            xlsPath = fullfile(ParentFolderPath,'sphincRedo',excelSavename);
+            if ~isfile(xlsPath)
+                error('Sphinctalyzer:noResultsFile', 'the file is missing');
+            end
             % Read each data sheet starting from column B (not C) so that column B
             % (the explicitly-written frame-number column, 1..frameInrangeMax) acts as
             % an anchor.  readmatrix auto-detects the used range; if we start from C2,
@@ -1757,7 +1789,6 @@ function sphinctalyzerOutput(objarray)
             % forces the full rectangle to be read, including NaN-padded leading rows.
             %   rawFull columns: 1 = frame numbers  2..end = channel data (+instant cols)
             sheetNames = {'Peak Intensity','Peak Locations','Halfwidths','AUCs','Percent Above Background'};
-            xlsSheets = cell(1,6);
             rawFull = [];
             for iS = 1:5
                 rawFull = readmatrix(xlsPath, 'Sheet', sheetNames{iS}, 'Range', 'B2');
@@ -1788,13 +1819,26 @@ function sphinctalyzerOutput(objarray)
             % refresh_data_plot() is called by the caller after update_movieOptions
             % so that advancedOptions and channel metadata are up to date first
         catch exp_xlsread
-            suggestonSTR = sprintf(['The results reading didnot go through \n' ...
-                '    This file is probably created by an earlier version. \n' ...
-                '    To proceed, press the Post-Process button in the Main window, and choose the option to create new output files \n'],fullfile(ParentFolderPath,'sphincRedo',excelSavename))
-            %delete(guiCtrl)
-            msgbox(sprintf('Error message: %s \n   %s \n',exp_xlsread.message, suggestonSTR))
-
-
+            % the window stays usable; the data table shows N/A
+            xlsSheets = cell(1,7);
+            xlsFrameNums = [];
+            if strcmp(exp_xlsread.identifier, 'Sphinctalyzer:noResultsFile')
+                reason = 'the file is missing.';
+                resultsNumber = regexp(excelSavename, '\d+', 'match', 'once');
+                if ~isempty(dir(fullfile(fileparts(xlsPath), ['*_scan_movietalyzerResults_' resultsNumber '.avi'])))
+                    reason = ['the file is missing, but its movie exists: the last post-processing probably ' ...
+                        'stopped before it finished.'];
+                end
+            else
+                reason = sprintf(['it could not be read (%s). It may have been made by an earlier, ' ...
+                    'incompatible version, or be damaged.'], exp_xlsread.message);
+            end
+            fprintf('No valid %s in %s: %s \n', excelSavename, fileparts(xlsPath), reason);
+            if ~strcmp(lastResultsWarning, xlsPath)   % report each file once
+                lastResultsWarning = xlsPath;
+                msgbox(sprintf('No valid %s in:\n%s\n\n%s\n\nPress Post Process in the main window again and answer YES to create it.', ...
+                    excelSavename, fileparts(xlsPath), [upper(reason(1)) reason(2:end)]), 'Results', 'warn')
+            end
         end
 
     end
@@ -1804,8 +1848,12 @@ function sphinctalyzerOutput(objarray)
         obj = objarray(currentObj);
         [ParentFolderPath] = fileparts(obj.filePath);
         [ParentFolderPath] = fileparts(ParentFolderPath);
-        movieOptions = readcell(fullfile(ParentFolderPath,'sphincRedo',excelSavename),'Sheet','parameters');
-        % parameters_post{1,1} = 'Channel Colors'; 
+        try
+            movieOptions = readcell(fullfile(ParentFolderPath,'sphincRedo',excelSavename),'Sheet','parameters');
+        catch
+            return   % no valid results file (update_xlssheet reports it); keep the current settings
+        end
+        % parameters_post{1,1} = 'Channel Colors';
         % nColors = length(channelColors);
         % for i = 1:nColors
         %     parameters_post{1,i+1} = mat2str(channelColors{i});

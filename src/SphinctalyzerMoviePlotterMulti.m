@@ -391,15 +391,12 @@ end
 writerObj = VideoWriter(fullfile(savepath,strcat([savename,'.avi'])));
 set(writerObj,'FrameRate',frmrate*InterpolationFrames);
 open(writerObj);
-% the movie figure is hidden when running in the background; a progress
-% bar shows how far the movie is
-% created at the movie size, so every frame has the same size (a size set
-% later is applied with a delay, and the first frame could be smaller)
-if advancedOptions.runInBackgroundFlag == 1
-    gcf1 = figure('Visible','off','Units','pixels','Position',[1 1 1000 500]);
-else
-    gcf1 = figure('Units','pixels','Position',[1 1 1000 500]);
-end
+% the movie is drawn in a shown figure: a hidden one is drawn at double
+% resolution on high resolution Mac displays, with smaller text and another
+% layout. It is created at the movie size, so every frame has the same size
+% (a size set later is applied with a delay). A progress bar shows how far
+% the movie is.
+gcf1 = figure('Units','pixels','Position',[1 1 1000 500]);
 nFrames = size(Zr,1);
 progressName = strrep(excelSavename,'.xlsx','');
 fprintf('Writing movie %s (%d frames) \n', [savename '.avi'], nFrames);
@@ -464,8 +461,8 @@ for i= 1:size(Zr,1)
     %'FitBoxToText','off','FontName','Arial','FontSize',24,'HorizontalAlignment','Center','BackgroundColor',[1 1 1]);
     pause(.01)
     frame=getframe(gcf1);
-    % every frame at the movie size (1000x500): a hidden figure, or a high
-    % resolution display, can capture it at a multiple of that size
+    % every frame at the movie size (1000x500), in case a display captures
+    % it at a multiple of that size
     if ~isequal(size(frame.cdata,[1 2]), [500 1000])
         frame.cdata = imresize(frame.cdata, [500 1000]);
     end

@@ -340,7 +340,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
              'String','Run in the background', ...
              'Value',runInBackgroundFlag, ...
              'Units', 'Normalized', ...
-             'Tooltip',sprintf(['Write movies in a hidden window (Write One, Write All).\n' ...
+             'Tooltip',sprintf(['Minimize this window while movies are written (Write One, Write All).\n' ...
                  'A progress bar shows how far it is. Starts with the setting of the main window.']),...
              'Position',[gap2Edge+3*buttonWidth+3*buttonGap 0.01 backgroundWidth 0.075], ...
              'Callback',@(h,e) runCallback(@(src,~) set_run_in_background(src),'Run in the Background',h,e));
@@ -876,6 +876,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
             [ParentFolderPath] = fileparts(obj.filePath);
             [ParentFolderPath] = fileparts(ParentFolderPath);
             movieIndex = length(obj.moviePaths)+1;
+            restoreWindow = minimizeWhileWriting(); %#ok<NASGU>
             SphinctalyzerMoviePlotterMulti(ParentFolderPath, ...
                 obj.channelColors, ...
                 obj.axesNames, ...
@@ -890,6 +891,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                 obj.imageName,...
                 obj.velocityStartStop,...
                 advancedOptions)
+            clear restoreWindow
             newMoviePath = strrep(obj.moviePaths{1},'Results_1',strcat('Results_',(num2str(length(obj.moviePaths) + 1))));
             obj.moviePaths = [obj.moviePaths; newMoviePath];
             current = get(viewerSelectionTable, 'String');
@@ -969,6 +971,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                 obj = objarray(currentObj);
                 [ParentFolderPath] = fileparts(obj.filePath);
                 [ParentFolderPath] = fileparts(ParentFolderPath);
+                restoreWindow = minimizeWhileWriting(); %#ok<NASGU>
                 SphinctalyzerMoviePlotterMulti(ParentFolderPath, ...
                     obj.channelColors, ...
                     obj.axesNames, ...
@@ -983,6 +986,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                     obj.imageName,...
                     obj.velocityStartStop,...
                     advancedOptions)
+                clear restoreWindow
 
                 % update the viewer
                 set(viewerSelectionTable,'Value',str2double(movieIndex) + 2)
@@ -1004,6 +1008,16 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
                 set(labelTitle, 'String', sprintf('Current Frame = %d/%d', iTimepoint + obj.timepointStart - 1, obj.nTimepoints))
                 show_movie_written(obj.moviePaths{str2double(movieIndex)}, fullfile(ParentFolderPath,'sphincRedo',excelSavename))
             end
+        end
+    end
+
+    function restoreWindow = minimizeWhileWriting()
+        % with "Run in the background", minimize this window while movies are
+        % written; it is restored when the returned object is cleared
+        restoreWindow = [];
+        if advancedOptions.runInBackgroundFlag == 1
+            guiCtrl.WindowState = 'minimized';
+            restoreWindow = onCleanup(@() restoreWindowState(guiCtrl));
         end
     end
 
@@ -1057,6 +1071,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
         % each movie is written separately so one failure does not stop the others
         written = {};
         failed = {};
+        restoreWindow = minimizeWhileWriting(); %#ok<NASGU>
         progress = waitbar(0, 'Writing movies...', 'Name', 'Write All Movies');
         for j = 1:length(processedPaths)
             movieFolder = folderNames{j};
@@ -1093,6 +1108,7 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
             end
         end
         if isvalid(progress), delete(progress); end
+        clear restoreWindow
         summary = [{sprintf('Movies written: %d of %d', numel(written), length(processedPaths))}; shortList(written(:))];
         if isempty(failed)
             msgbox(summary, 'Write All Movies')
@@ -2227,4 +2243,11 @@ function sphinctalyzerOutput(objarray, runInBackgroundFlag)
         end
     end
 
+end
+
+function restoreWindowState(window)
+% bring a window back after it was minimized while movies were written
+if isvalid(window)
+    window.WindowState = 'normal';
+end
 end

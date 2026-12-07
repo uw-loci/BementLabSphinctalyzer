@@ -56,7 +56,7 @@ The general workflow for processing image(s) in the Sphinctalyzer tool is listed
   <li>Once the image or batch of images is finished processing, another GUI will open with a movie plot options panel, viewer selection table, image previewer, and image queue table. On the viewer selection table, you can select either "Image Timepoints" or "scan movietalyzerResults_1" to display the image timepoints or the line scan, respectively.
   <ul>
     <li>On the image timepoints viewer, you can slide through the timepoints, change the channel, and customize the colormap of the current image.</li>
-    <li>Use the movie plot options panel to edit the axes, legend location, background color, and other parameters for the line scan movie, then click the "Write Movie" button. You will be prompted to either overwrite an existing line scan or create a new one. With "Run in the background" checked (the default, in the main window and next to the Write buttons), movies are written in a hidden window and a progress bar shows how far each one is; uncheck it to watch the frames as they are drawn.</li>
+    <li>Use the movie plot options panel to edit the axes, legend location, background color, and other parameters for the line scan movie, then click the "Write Movie" button. You will be prompted to either overwrite an existing line scan or create a new one. A progress bar shows how far each movie is. With "Run in the background" checked (the default, in the main window and next to the Write buttons), the main or Results window is minimized while movies are written and restored afterwards.</li>
     <li>You can navigate between different images in a batch using Image Queue Table.</li>
   </li>
   </ul>

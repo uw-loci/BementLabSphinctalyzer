@@ -654,3 +654,26 @@ a decoy window that keeps becoming current while a movie is written, a folder ou
 following "Run in the background" with a progress bar, and the Results window's checkbox starting from the main
 window's. New stub:
 `tests/stubs/uigetdir.m`.
+
+
+## Movies drawn in a shown window again; "Run in the background" minimizes (2026-12-07)
+
+The hidden movie figure from the entry above made the text in movies about half as large as before. On a high
+resolution Mac display, MATLAB draws a hidden figure at double resolution (2000×1000) with text at its normal size, so
+after reduction to 1000×500 the text was half size. Doubling the font for hidden figures gave the right text size, but
+the layout (legend box, axes margins) was computed for the doubled size and still differed from a shown figure;
+`print` captures and an off-screen figure did not help either (macOS moves the window back on screen).
+
+So the movie is drawn in a shown figure again, as in beta1, and looks the same as before in every mode:
+- **"Run in the background"** (main window, on by default; Results window, next to the Write buttons) now minimizes
+  the main or Results window while movies are written (Post Process, Write One, Write All), and restores it
+  afterwards.
+- **Kept from the entry above:**
+  - the progress bar;
+  - creating the figure at 1000×500 and writing every frame at that size;
+  - drawing into the movie's own axes;
+  - hiding the figure before it is deleted.
+
+`testPostProcessButton/movieWindowShownWithProgressBar` checks that the movie window and the progress bar are shown
+with either setting and that the movie is 1000×500. `resultsWindowMinimizedWhileWriting` checks that the Results
+window is minimized during Write One and restored afterwards.

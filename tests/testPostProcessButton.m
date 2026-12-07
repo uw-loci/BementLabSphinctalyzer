@@ -51,7 +51,7 @@ classdef testPostProcessButton < matlab.unittest.TestCase
                 'TimerFcn',@(~,~) set(groot,'CurrentFigure',decoy));
             testCase.addTeardown(@() delete(grab));
             start(grab);
-            evalc('createNewMovie_post(testCase.Data, 1, 0)');   % movie window shown
+            evalc('createNewMovie_post(testCase.Data)');
             stop(grab);
             testCase.verifyEmpty(decoyAxes.Children, 'Nothing should be drawn into another window');
             testCase.verifyEmpty(findall(0,'Type','figure','-not','Name','decoy'), ...
@@ -66,58 +66,21 @@ classdef testPostProcessButton < matlab.unittest.TestCase
         function movieWindowShownWithProgressBar(testCase)
             % windows seen while the movie is written: the movie figure has no
             % name, the progress bar is called "Writing Movie". The movie is
-            % drawn in a shown window with either setting (a hidden one is
-            % drawn at double resolution on some displays, with smaller text)
+            % drawn in a shown window (a hidden one is drawn at double
+            % resolution on some displays, with smaller text)
             testCase.addTeardown(@() setappdata(groot,'testSeenWindows',[]));
-            movieFile = fullfile(testCase.Data,'sphincRedo',[testCase.ImageName '_scan_movietalyzerResults_1.avi']);
-            for runInBackground = [1 0]
-                setappdata(groot,'testSeenWindows',{});
-                watch = timer('ExecutionMode','fixedSpacing','Period',0.02, ...
-                    'TimerFcn',@(~,~) recordVisibleWindows());
-                start(watch);
-                evalc('createNewMovie_post(testCase.Data, 1, runInBackground)');
-                stop(watch); delete(watch);
-                seen = getappdata(groot,'testSeenWindows');
-                testCase.verifyTrue(any(strcmp(seen,'')), 'The movie window should be shown');
-                testCase.verifyTrue(any(strcmp(seen,'Writing Movie')), 'A progress bar should be shown');
-                testCase.verifyEmpty(findall(0,'Type','figure'), 'No window should be left open');
-                movie = VideoReader(movieFile);
-                testCase.verifyEqual([movie.Width movie.Height], [1000 500]);
-            end
-        end
-
-        function resultsWindowMinimizedWhileWriting(testCase)
-            evalc('createNewMovie_post(testCase.Data)');
-            testCase.openMainWindow();
-            testCase.postProcess('NO');
-            results = findall(0,'Type','figure','Name','Sphinctalyzer: Results');
-            testCase.assertNotEmpty(results);
-            testCase.addTeardown(@() setappdata(groot,'testWindowStates',[]));
-            setappdata(groot,'testWindowStates',{});
-            watch = timer('ExecutionMode','fixedSpacing','Period',0.02, 'TimerFcn',@(~,~) ...
-                setappdata(groot,'testWindowStates',[getappdata(groot,'testWindowStates'), {results.WindowState}]));
+            setappdata(groot,'testSeenWindows',{});
+            watch = timer('ExecutionMode','fixedSpacing','Period',0.02, ...
+                'TimerFcn',@(~,~) recordVisibleWindows());
             start(watch);
-            press('Write One');
-            press('Create New');
-            stop(watch); delete(watch);
-            testCase.verifyTrue(any(strcmp(getappdata(groot,'testWindowStates'),'minimized')), ...
-                'The Results window should be minimized while the movie is written');
-            testCase.verifyEqual(results.WindowState, 'normal', 'The Results window should be restored');
-            testCase.verifyTrue(isfile(fullfile(testCase.Data,'sphincRedo','Results_2.xlsx')));
-        end
-
-        function resultsWindowStartsWithMainWindowSetting(testCase)
             evalc('createNewMovie_post(testCase.Data)');
-            testCase.openMainWindow();
-            mainBox = findall(0,'Type','uicontrol','Style','checkbox','String','Run in the background');
-            testCase.verifyEqual(mainBox.Value, 1, 'Run in the background is on by default');
-            testCase.verifyEqual(mainBox.Enable, 'on', 'It is enabled from the start');
-            mainBox.Value = 0;
-            testCase.postProcess('NO');
-            boxes = findall(0,'Type','uicontrol','Style','checkbox','String','Run in the background');
-            resultsBox = boxes(arrayfun(@(b) ~strcmp(ancestor(b,'figure').Tag,'mainGUI'), boxes));
-            testCase.assertNumElements(resultsBox, 1);
-            testCase.verifyEqual(resultsBox.Value, 0, 'The Results window starts with the main window setting');
+            stop(watch); delete(watch);
+            seen = getappdata(groot,'testSeenWindows');
+            testCase.verifyTrue(any(strcmp(seen,'')), 'The movie window should be shown');
+            testCase.verifyTrue(any(strcmp(seen,'Writing Movie')), 'A progress bar should be shown');
+            testCase.verifyEmpty(findall(0,'Type','figure'), 'No window should be left open');
+            movie = VideoReader(fullfile(testCase.Data,'sphincRedo',[testCase.ImageName '_scan_movietalyzerResults_1.avi']));
+            testCase.verifyEqual([movie.Width movie.Height], [1000 500]);
         end
 
         function postProcessWithoutImagesOpensResults(testCase)

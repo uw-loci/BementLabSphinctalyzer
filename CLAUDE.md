@@ -57,3 +57,16 @@ protein ring by circle scan, and post-process into movies and Results_N.xlsx.
   with private links).
 - The repository is public: no private links, emails or collaborator data in committed files.
 - Ask before pushing, tagging or changing GitHub releases.
+
+## When a task is done
+1. Run the tests that cover the change; run the whole suite before committing code.
+2. Update the docs the change touches:
+   - `docs/development_notes.md`: a dated entry (what changed, why, how it was checked);
+   - `tests/README.md`: new or changed tests;
+   - `build/README.md`: anything about building or the package;
+   - `README.md`: anything users see.
+3. Commit each task separately, as code, then tests, then docs, each with a detailed message.
+4. Say what was committed and what is not pushed; don't push or tag without asking.
+
+The `/finish-task` skill (`.claude/skills/finish-task`) does these steps. For a test build for
+collaborators, the user runs `/beta-build` (`.claude/skills/beta-build`).

@@ -598,3 +598,59 @@ with their "._" files (`src/extraResultsFiles.m`).
 
 The question lists the results to delete per folder; the movie list then shows only Results_1, and an open Data over
 time plot is closed.
+
+## Post Process freeze, movies drawn into other windows, moved results folders (2026-12-07)
+
+**Freeze after the movie is written.** Post Process (YES) and Write One froze every time on one Mac, right after the
+movie file was complete. `Results_1.xlsx` was never written; the Command Window stopped after "number of closing
+checkpoint(s) is 1".
+- A sample of the frozen MATLAB showed a deadlock: MATLAB was closing the movie figure (`close(gcf1)`:
+  `Figure::hgclose` → `destroyPeerWindow`) while the macOS main thread handled a window focus change for Accessibility
+  (`NSAccessibilityHandleFocusChangedForce`), which waited for MATLAB's Java window.
+- It depends on the computer's state: the beta1 app, which worked before on the same Mac, froze too. It did not
+  happen in automated runs, nor after turning off Google Drive or the Accessibility permissions. It is still worth
+  avoiding in the program, since other Macs can be in the same state.
+- The trigger was the computer's state: after a restart (with Google Drive quit), both beta1 and the current code
+  work again. The program now makes the freeze less likely:
+  - **"Run in the background"** (main window) is on by default and enabled from the start. It also applies to Post
+    Process: the movie is drawn in a hidden figure (`getframe` works on hidden figures), so no visible window is
+    closed.
+  - **The Results window has its own "Run in the background" checkbox,** next to Write One / Save Parameters / Write
+    All, which start with the main window's setting. It applies to Write One and Write All
+    (`advancedOptions.runInBackgroundFlag`; `createNewMovie_post(path, n, runInBackground)`).
+  - **When the movie window is shown,** it is hidden before it is deleted.
+  - **Same movie size in both modes.** The movie figure is created at 1000×500 pixels, and any frame captured at
+    another size is scaled to 1000×500 before it is written. This fixes two problems:
+    - setting the size inside the frame loop could lag, so the first frame came out 560×420 and `writeVideo` failed
+      with "Frame must be 560 by 420";
+    - a hidden figure was captured at double resolution on this Mac (2000×1000).
+  - **A progress bar** ("Results_N: frame i of n", then "Saving Results_N.xlsx...") shows how far each movie is. It
+    is hidden and deleted when done, also after an error. The same steps are printed, so the launcher's log records
+    them.
+
+**Movie drawn into another window.** The movie code created its figure but then drew with the current axes (`plot`
+through `eval`, `gca`, `xlabel`, `legend`). If another window became the current figure while frames were written,
+the curves went there, e.g. into the analysis window. It now creates `ax = axes('Parent', gcf1)` and passes it to
+every drawing call.
+
+**Moved results folders.** `postProcessingGUI.m` re-based paths only for the first folder, and only when both paths
+contained "Sphincdata"; otherwise it built a relative path and failed with "Unable to find file". The
+`<image folder>/Sphincdata/Output_<date>/data_<image>` layout is kept:
+- each chosen folder is re-based on the folder above its "Sphincdata";
+- results and movie paths come from the chosen folder;
+- the image is optional (only the "Image Timepoints" view needs it).
+
+Post Process in the main window now shows an error, before anything is written, when the chosen folder is not inside
+a "Sphincdata" folder.
+
+**Answer NO with a missing or unreadable Results_1.xlsx.** The window used to say the file was "probably created by
+an earlier version". Now:
+- it opens with one message: "No valid Results_1.xlsx in <folder>", saying whether the file is missing (and whether
+  its movie exists, i.e. an earlier post-processing stopped) or could not be read, and to answer YES to create it;
+- the data table shows N/A and the settings are kept.
+
+`tests/testPostProcessButton.m` covers both workflows (with and without opening the images first) and both answers,
+a decoy window that keeps becoming current while a movie is written, a folder outside "Sphincdata", the movie window
+following "Run in the background" with a progress bar, and the Results window's checkbox starting from the main
+window's. New stub:
+`tests/stubs/uigetdir.m`.

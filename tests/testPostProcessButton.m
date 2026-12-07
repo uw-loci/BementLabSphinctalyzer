@@ -63,9 +63,11 @@ classdef testPostProcessButton < matlab.unittest.TestCase
             testCase.verifyGreaterThan(nnz(red), 500, 'The movie frames should show the plotted curves');
         end
 
-        function movieWindowFollowsRunInBackground(testCase)
+        function movieWindowShownWithProgressBar(testCase)
             % windows seen while the movie is written: the movie figure has no
-            % name, the progress bar is called "Writing Movie"
+            % name, the progress bar is called "Writing Movie". The movie is
+            % drawn in a shown window with either setting (a hidden one is
+            % drawn at double resolution on some displays, with smaller text)
             testCase.addTeardown(@() setappdata(groot,'testSeenWindows',[]));
             movieFile = fullfile(testCase.Data,'sphincRedo',[testCase.ImageName '_scan_movietalyzerResults_1.avi']);
             for runInBackground = [1 0]
@@ -76,14 +78,32 @@ classdef testPostProcessButton < matlab.unittest.TestCase
                 evalc('createNewMovie_post(testCase.Data, 1, runInBackground)');
                 stop(watch); delete(watch);
                 seen = getappdata(groot,'testSeenWindows');
-                testCase.verifyEqual(any(strcmp(seen,'')), runInBackground == 0, ...
-                    sprintf('Movie window shown with Run in the background = %d', runInBackground));
+                testCase.verifyTrue(any(strcmp(seen,'')), 'The movie window should be shown');
                 testCase.verifyTrue(any(strcmp(seen,'Writing Movie')), 'A progress bar should be shown');
                 testCase.verifyEmpty(findall(0,'Type','figure'), 'No window should be left open');
                 movie = VideoReader(movieFile);
-                testCase.verifyEqual([movie.Width movie.Height], [1000 500], ...
-                    sprintf('Movie size with Run in the background = %d', runInBackground));
+                testCase.verifyEqual([movie.Width movie.Height], [1000 500]);
             end
+        end
+
+        function resultsWindowMinimizedWhileWriting(testCase)
+            evalc('createNewMovie_post(testCase.Data)');
+            testCase.openMainWindow();
+            testCase.postProcess('NO');
+            results = findall(0,'Type','figure','Name','Sphinctalyzer: Results');
+            testCase.assertNotEmpty(results);
+            testCase.addTeardown(@() setappdata(groot,'testWindowStates',[]));
+            setappdata(groot,'testWindowStates',{});
+            watch = timer('ExecutionMode','fixedSpacing','Period',0.02, 'TimerFcn',@(~,~) ...
+                setappdata(groot,'testWindowStates',[getappdata(groot,'testWindowStates'), {results.WindowState}]));
+            start(watch);
+            press('Write One');
+            press('Create New');
+            stop(watch); delete(watch);
+            testCase.verifyTrue(any(strcmp(getappdata(groot,'testWindowStates'),'minimized')), ...
+                'The Results window should be minimized while the movie is written');
+            testCase.verifyEqual(results.WindowState, 'normal', 'The Results window should be restored');
+            testCase.verifyTrue(isfile(fullfile(testCase.Data,'sphincRedo','Results_2.xlsx')));
         end
 
         function resultsWindowStartsWithMainWindowSetting(testCase)

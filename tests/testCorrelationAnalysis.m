@@ -54,6 +54,18 @@ classdef testCorrelationAnalysis < matlab.unittest.TestCase
             end
         end
 
+        function dominantPeriodIgnoresSlowDrift(testCase)
+            % a strong drift over the whole segment, not detrended, is not taken
+            % for the rhythm: only periods that fit twice in the segment count
+            series = synthetic(1, testCase.Period, testCase.Delay, true);
+            series.values(1,:) = series.values(1,:) + 3*sin(2*pi*series.time/(1.2*range(series.time)));
+            params = correlationParameters();
+            params.surrogates = 0;
+            params.detrendMethod = 'none';
+            results = correlationAnalyze(series, params);
+            testCase.verifyEqual(results.channel(1).spectrum.dominantPeriod, testCase.Period, 'AbsTol', 4);
+        end
+
         function offsetSignFollowsChannelOrder(testCase)
             params = correlationParameters();
             params.surrogates = 0;

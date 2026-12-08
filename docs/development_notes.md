@@ -825,3 +825,21 @@ oscillates weakly, so its numbers are only a check that the window works.
 `testCorrelationWindow/plotFollowsSettingsAndRawIsOptional` changes Detrend three times and checks that there is
 exactly one marker set per channel, at the current peak frames, and that the raw velocity appears only with the
 checkbox. It fails without the fix.
+
+## Correlation Analysis: manual peak correction (2026-12-07, beta2, phase 3)
+
+On the velocity plot of the Correlation Analysis window:
+- **A click on a peak marker removes that peak:** the nearest marker within about 0.6 frame and 8% of the plot height.
+  A grey × marks it.
+- **A click elsewhere near a curve adds a peak:** on the closest curve, within 15% of the plot height, snapped to the
+  nearest local maximum (`correlationSnapToPeak`, now shared with `correlationPeaks`). A star marks it.
+- **Undo:** clicking a star removes it again; clicking near a grey × brings that peak back. **Restore Auto-Detection**
+  clears all edits.
+- **Click versus drag:** a click is told from a segment drag by the distance moved (less than one frame interval).
+
+Edits are stored per channel as frame numbers (`results.edits`, to be saved with the parameters in phase 4). They are
+turned into segment indices for `correlationAnalyze` on each run, so they survive segment and setting changes. The
+results table lists the added and removed peaks per channel.
+
+`testCorrelationWindow/manualPeakCorrection` covers removing and restoring a peak, adding a peak missed at a high
+prominence (clicked 2 s off and snapped), edits kept across a segment change, and Restore Auto-Detection.

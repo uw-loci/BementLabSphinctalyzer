@@ -39,6 +39,24 @@ the time halfway between them.
    at once, but not p, which takes a few seconds.
 5. **Read the offset:** its mean ± SD, the offset-over-time plot, the cross-correlation lag and p.
 
+## Correcting peaks by hand
+
+When the automatic peaks are not what you see, first try **Min prominence**, **Min distance** or **Smoothing**.
+Settings correct all movies the same way. If a few peaks are still wrong, correct them on the velocity plot:
+- **Remove a peak:** click its triangle. It is marked with a grey ×.
+- **Add a peak:** click near the curve where the peak is missing. It snaps to the nearest local maximum of the
+  closest curve and is marked with a star.
+- **Undo:**
+  - click an added star to remove it;
+  - click a grey × to bring that peak back;
+  - **Restore Auto-Detection** undoes all edits.
+- **Click versus drag:** a short click edits peaks; a drag (more than one frame wide) selects the segment.
+
+The periods, pairs, offsets and every plot update at once. Edits are kept per channel by frame number, so they
+survive changes of the segment and of the settings. An edit at a frame that is no longer a local maximum (after a
+settings change) is ignored. The table lists the number of added and removed peaks per channel; report them in your
+methods if you used them.
+
 ## The plots
 
 ### Analyzed velocity (top)
@@ -48,7 +66,7 @@ the time halfway between them.
   whole range, shifted to sit near the bold line. It helps choose a segment; it is off by default because inside the
   segment it runs almost parallel to the analyzed curve.
 - **Shaded area:** the segment. Drag across the plot to change it, or type the first and last frame on the left.
-- **Triangles:** the detected peaks. Peaks are found on the bold, analyzed curve, so a bump in the raw velocity can
+- **Triangles:** the detected peaks; **stars:** peaks added by hand; **grey ×:** peaks removed by hand. Peaks are found on the bold, analyzed curve, so a bump in the raw velocity can
   look different once the trend is removed. Changing Detrend or Smoothing changes the analyzed curve and therefore
   which peaks are found.
 - **Dotted lines:** the paired peaks of the two channels.

@@ -738,3 +738,14 @@ peak heights and noise, and B lagging by 9 s, over 8 seeds. Results:
 - the paired offset and the cross-correlation lag within 2 s of 9 s;
 - the sign convention, one-to-one pairing, significance, repeatability, NaN gaps, short segments, 1/2/3 channels
   and manual edits are also checked.
+
+## The Results window opens without the original image (2026-12-07)
+
+Opening the original images is optional in post-processing, but the Results window read the image when it opened, to
+show its first frame (`update_parameters` → `bf_reader`). Without the image it failed with "No such file" and did not
+open. This was found by the correlation window's test on a copy of the legacy fixture without its image; the Post
+Process tests had always copied the image along.
+- Now the first frame is shown only if the image is there; otherwise the window opens without it and prints a note.
+- Choosing the "Image Timepoints" view without the image shows an error dialog: the movies and results work without
+  it.
+- `testPostProcessButton/postProcessWithoutOriginalImage` covers it, and fails without the fix.

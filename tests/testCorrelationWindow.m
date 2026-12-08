@@ -109,6 +109,38 @@ classdef testCorrelationWindow < matlab.unittest.TestCase
             testCase.verifyNumElements(lines(), 2, 'Raw velocity of both channels');
         end
 
+        function zScoreRescalesTheVelocityAxis(testCase)
+            % velocities in um/s (amplitude ~20); Z-score brings them to
+            % SD units, and the y axis must follow both ways
+            series = synthetic(2);
+            series.values = 20 * series.values;
+            fig = openCorrelationAnalysis(series, struct('title','zscore'));
+            axesList = findall(fig,'Type','axes');
+            ax = axesList(arrayfun(@(a) startsWith(string(a.Title.String), 'Analyzed velocity'), axesList));
+            zscore = findall(fig,'Type','uicontrol','Style','checkbox','String','Z-score (divide by SD)');
+            [ylims, ranges, labels] = deal(cell(1,3));
+            for step = 1:3   % off -> on -> off
+                if step > 1
+                    zscore.Value = 1 - zscore.Value;
+                    zscore.Callback(zscore, []);
+                end
+                results = getappdata(fig,'results');
+                values = [results.channel.processed];
+                ranges{step} = [min(values) max(values)];
+                ylims{step} = ylim(ax);
+                labels{step} = ax.YLabel.String;
+            end
+            for step = 1:3
+                testCase.verifyLessThanOrEqual(ylims{step}(1), ranges{step}(1), 'The whole curve is shown');
+                testCase.verifyGreaterThanOrEqual(ylims{step}(2), ranges{step}(2), 'The whole curve is shown');
+                testCase.verifyLessThan(diff(ylims{step}), 3*diff(ranges{step}), 'The axis fits the curve, not an old range');
+            end
+            testCase.verifyLessThan(max(abs(ranges{2})), 4, 'Z-scored values in SD units');
+            testCase.verifySubstring(labels{2}, 'z-score');
+            testCase.verifySubstring(labels{3}, 'um/s');
+            testCase.verifyEqual(ylims{3}, ylims{1}, 'Back to the um/s range');
+        end
+
         function manualPeakCorrection(testCase)
             fig = openCorrelationAnalysis(synthetic(2), struct('title','edits'));
             click = getappdata(fig,'clickVelocityPlot');

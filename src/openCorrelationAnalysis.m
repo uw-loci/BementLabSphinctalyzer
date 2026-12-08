@@ -73,6 +73,11 @@ y = y - rowHeight;
 uicontrol('Parent',panel, 'Style','pushbutton', 'String','Default Segment', 'Units','normalized', ...
     'Position',[0.04 y 0.92 rowHeight*0.9], 'Tooltip','Overlap of the channels'' velocity ranges', ...
     'Callback', @(~,~) guarded(@default_segment));
+y = y - rowHeight;
+showRawBox = uicontrol('Parent',panel, 'Style','checkbox', 'String','Show raw velocity', 'Value',0, ...
+    'Units','normalized', 'Position',[0.04 y 0.92 rowHeight*0.85], ...
+    'Tooltip','Also draw the raw velocity (faint, mean removed) over the whole range, to help choose a segment', ...
+    'Callback', @(~,~) guarded(@draw));
 
 heading('Preprocessing');
 label('Detrend', 'Removed before peaks and correlations are computed');
@@ -253,17 +258,23 @@ default_segment();
         unitScale = 1;
         if strcmp(params.timeUnit, 'min'), unitScale = 60; end
         unit = params.timeUnit;
-        cla(axTime); cla(axAuto); cla(axCross); cla(axOffset); cla(axSpectrum);
+        % delete everything drawn before, including the markers and guide
+        % lines kept out of the legends (cla leaves those)
+        for ax = [axTime axAuto axCross axOffset axSpectrum]
+            delete(allchild(ax));
+        end
         rows = {};
         hold(axTime,'on');
-        % faint: the raw velocity over the whole range (its segment mean
-        % removed, to sit near the analyzed curve), for choosing a segment
-        inSegment = series.frames >= results.segment(1) & series.frames <= results.segment(2);
-        for k = 1:numel(params.channels)
-            ch = params.channels(k);
-            raw = series.values(ch,:) - mean(series.values(ch,inSegment), 'omitnan');
-            plot(axTime, series.time/unitScale, raw, '-', 'Color', [info.colors{ch} 0.3], 'LineWidth', 1, ...
-                'HandleVisibility','off');
+        % optional, faint: the raw velocity over the whole range (its segment
+        % mean removed, to sit near the analyzed curve), for choosing a segment
+        if showRawBox.Value == 1
+            inSegment = series.frames >= results.segment(1) & series.frames <= results.segment(2);
+            for k = 1:numel(params.channels)
+                ch = params.channels(k);
+                raw = series.values(ch,:) - mean(series.values(ch,inSegment), 'omitnan');
+                plot(axTime, series.time/unitScale, raw, '-', 'Color', [info.colors{ch} 0.3], 'LineWidth', 1, ...
+                    'HandleVisibility','off');
+            end
         end
         if isempty(results.channel)
             finish_time_axes(unit, unitScale);
@@ -359,7 +370,7 @@ default_segment();
             'EdgeColor','none', 'HandleVisibility','off', 'Tag','segment', 'PickableParts','none');
         ylim(axTime, limits);
         style(axTime, sprintf('Time (%s)', unit), 'Velocity, processed (\mum/s)', ...
-            'Analyzed velocity (faint: raw; shaded: segment, drag to change; triangles: peaks; dotted: pairs)');
+            'Analyzed velocity (shaded: segment, drag to change; triangles: peaks; dotted: pairs)');
     end
 
     function style(ax, xText, yText, titleText)

@@ -906,3 +906,27 @@ from a taller peak.
 - `findpeaks([3 1 2 1 3])` gives only 3 (no peaks at the ends).
 
 No code changed.
+
+## Correlation Analysis: the velocity axis follows Z-score (2026-12-08)
+
+**Problem:** switching **Z-score** on left the velocity plot's y axis at the old µm/s range. The z-scored curve (SD
+units, mostly within ±3) was squeezed into a thin band around 0.
+
+**Cause:** `finish_time_axes` reads the y limits to draw the segment shading over the full height and then sets them
+again with `ylim`. That switches the axis to manual limits, so later redraws kept the first range.
+
+**Fix** (`openCorrelationAnalysis`):
+- `draw` sets `YLimMode` back to `'auto'` before drawing, so the limits fit the current curves.
+- With Z-score, the optional raw velocity is divided by its SD in the segment, on the same scale as the analyzed
+  curve.
+- The y label reads "Velocity, processed (z-score, SD units)".
+- The Z-score checkbox has a tooltip (mean 0, SD 1, mostly within −3 to 3; periods, correlations and offsets
+  unchanged), and the prominence tooltip says absolute values are in SD units with Z-score.
+
+**Guide:** a paragraph on Z-score: the name (z = (value − mean) / SD); the range after it (±1.4 for a sine-like
+rhythm, 2–3 for sharp pulses); what it doesn't change; and when it helps (channels with very different amplitudes; an
+absolute prominence threshold in SD units).
+
+**Test:** `testCorrelationWindow/zScoreRescalesTheVelocityAxis` (velocities ×20). Off → on → off: each time the
+axis contains the whole curve, is less than 3× its range, and the label matches; it returns to the first limits. It
+fails on the previous code.

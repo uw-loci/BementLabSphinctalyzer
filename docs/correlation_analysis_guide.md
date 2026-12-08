@@ -176,7 +176,23 @@ Settings marked "recomputes" update the plots at once; the significance needs **
 | Polynomial order | Order of the curve for Polynomial | 2 | 2–3 for a curved trend; higher orders can remove part of the rhythm. |
 | Baseline window (frames) | Width of the moving average for Baseline | 7 | About 1–2 periods in frames. Too short removes the rhythm itself. |
 | Smoothing (frames) | Moving-average smoothing after detrending; 0 = off | 0 | 2–3 frames when noise creates double peaks. Smoothing broadens peaks and can merge close ones. Keep it well below the period. |
-| Z-score | Divides each series by its standard deviation | off | Only changes amplitudes (useful when channels have very different ranges). Correlations and periods do not depend on it. |
+| Z-score | Divides each series by its standard deviation (SD) | off | See below. |
+
+**Z-score.** The name comes from statistics: a value's *z-score* is how many SDs it lies from the mean,
+z = (value − mean) / SD.
+- **The range after it:** each analyzed series has mean 0 and SD 1. The y axis is in SD units, not µm/s.
+  - A smooth, sine-like rhythm stays within about ±1.4.
+  - Sharp pulses reach about 2–3.
+  - Values beyond ±3 are rare: a single large spike or a jump.
+- **What it does not change:** periods, peaks found with Min prominence in **% of range**, auto- and
+  cross-correlations, offsets and p. These don't depend on the size of the velocity.
+- **When it helps:**
+  - **Two channels with very different amplitudes** (e.g. one pulses at ±5 µm/s, the other at ±30 µm/s): the smaller
+    one looks flat in the plot. Z-scored, both use the same scale, and their timing is easy to compare by eye.
+  - **Min prominence in absolute units across movies of different amplitudes:** with Z-score the threshold is in SD
+    units (e.g. 0.5 SD), a criterion that adapts to each movie like "% of range" does, but is less sensitive to one
+    extreme point.
+- **When to leave it off:** when you want to see or report the velocity in µm/s. Amplitudes are lost after Z-score.
 
 Short gaps (missing velocity values, up to 2 frames) are filled by linear interpolation, with a warning. Longer gaps
 stop the analysis of that channel: narrow the segment to avoid them.
@@ -185,7 +201,7 @@ stop the analysis of that channel: narrow the segment to avoid them.
 | Setting | What it does | Default | When to change it |
 |---|---|---|---|
 | Min prominence | How much a peak must stand out from the lower points around it to count | 10 | Raise it if small noise bumps are marked; lower it if clear pulses are missed. |
-| Prominence as | **% of range** (of the analyzed segment) or **velocity units** (µm/s) | % of range | Velocity units give the same threshold for all movies; % adapts to each movie's amplitude. |
+| Prominence as | **% of range** (of the analyzed segment) or **velocity units** (µm/s; SD units with Z-score) | % of range | Velocity units give the same threshold for all movies; % adapts to each movie's amplitude. |
 | Min distance (frames) | Peaks must be **more than** this many frames apart. Of two peaks this close or closer, only the taller is kept. | 2 (kept peaks are at least 3 frames apart; this removes only a small bump 2 frames from a taller one) | Set to about **half the expected period in frames** (e.g. 3 for a period of 6–7 frames) to remove double peaks on one pulse. Keep it below the period, or real peaks are lost. |
 | Pairing window | The longest time allowed between the paired peaks of two channels (s) | blank = **auto** | See below. |
 

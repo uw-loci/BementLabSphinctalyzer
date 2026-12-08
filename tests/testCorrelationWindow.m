@@ -109,6 +109,50 @@ classdef testCorrelationWindow < matlab.unittest.TestCase
             testCase.verifyNumElements(lines(), 2, 'Raw velocity of both channels');
         end
 
+        function manualPeakCorrection(testCase)
+            fig = openCorrelationAnalysis(synthetic(2), struct('title','edits'));
+            click = getappdata(fig,'clickVelocityPlot');
+            results = getappdata(fig,'results');
+            a = results.channel(1);
+            nAuto = numel(a.peaks.index);
+            i = a.peaks.index(3);
+            peakTime = results.time(i); peakValue = a.processed(i); peakFrame = results.frames(i);
+            % click on a peak: it is removed, marked with a grey cross and listed
+            click(peakTime, peakValue);
+            results = getappdata(fig,'results');
+            testCase.verifyEqual(numel(results.channel(1).peaks.index), nAuto - 1);
+            testCase.verifyEqual(results.edits(1).removed, peakFrame);
+            testCase.verifyNotEmpty(findall(fig,'Type','line','Marker','x'));
+            table = findall(fig,'Type','uitable');
+            testCase.verifyTrue(any(strcmp(table.Data(:,1),'A: manual peak edits')));
+            % click there again: the peak comes back
+            click(peakTime, peakValue);
+            results = getappdata(fig,'results');
+            testCase.verifyEqual(numel(results.channel(1).peaks.index), nAuto);
+            testCase.verifyEmpty(results.edits(1).removed);
+            % with a high prominence, a missed peak can be added by clicking near it (a star)
+            prominence = findall(fig,'Type','uicontrol','Tooltip','Minimum prominence of a peak');
+            prominence.String = '90';
+            prominence.Callback(prominence, []);
+            results = getappdata(fig,'results');
+            missed = setdiff(a.peaks.index, results.channel(1).peaks.index);
+            testCase.assertNotEmpty(missed, 'A high prominence should miss some peaks');
+            j = missed(1);
+            click(results.time(j) + 2, results.channel(1).processed(j));   % 2 s off: snaps to the peak
+            results = getappdata(fig,'results');
+            testCase.verifyTrue(ismember(j, results.channel(1).peaks.index));
+            testCase.verifyEqual(results.edits(1).added, results.frames(j));
+            testCase.verifyNotEmpty(findall(fig,'Type','line','Marker','pentagram'));
+            % edits are kept when the segment changes, then Restore Auto-Detection clears them
+            select = getappdata(fig,'selectSegmentTimes');
+            select(results.time(1) - 3, results.time(end) - 30);
+            testCase.verifyEqual(getappdata(fig,'results').edits(1).added, results.frames(j));
+            press(fig, 'Restore Auto-Detection');
+            results = getappdata(fig,'results');
+            testCase.verifyEmpty(results.edits(1).added);
+            testCase.verifyEmpty(findall(fig,'Type','line','Marker','pentagram'));
+        end
+
         function settingsAndUnitAndReset(testCase)
             fig = openCorrelationAnalysis(synthetic(2), struct('title','settings'));
             unit = findall(fig,'Type','uicontrol','Style','popupmenu','Tooltip','Display unit');

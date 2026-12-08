@@ -81,9 +81,18 @@ methods if you used them.
 How similar a channel's velocity is to itself shifted by a lag:
 - **1 at lag 0;** for a rhythmic signal, it rises again at a lag of one period.
 - **The dashed line** marks the first peak after lag 0: the auto-correlation period.
-- **The dotted line at 1/e (0.37):** the lag where the curve first drops below it is the correlation time. A short
-  correlation time means the signal forgets its past quickly; a long one means slow, smooth changes.
+- **The height of that peak** shows how regular the rhythm is: how alike each cycle is to the next. The table reports
+  it as **regularity**.
+  - It is corrected for the shorter overlap at that lag, so a perfectly regular rhythm gives about 1.
+  - The plotted curve is not corrected and sits a little lower: about 0.86 at one period for a 7-frame period in a
+    49-frame segment.
 - **If there is no clear second peak,** the signal is not very rhythmic in this segment.
+- **The dotted line at 1/e (0.37):** the lag where the curve first drops below it is the correlation time.
+  - **For a rhythm, it is set mainly by the period:** a regular oscillation falls below 0.37 at about 0.19 × the
+    period (about 7.6 s for a 40 s period), however regular it is. Noise and sharp pulses shorten it a little.
+  - **It is mainly useful for signals without a rhythm:** a short correlation time means the signal forgets its past
+    quickly; a long one means slow, smooth changes.
+  - **To judge regularity,** use the regularity value, not the correlation time.
 
 ### Cross-correlation
 How similar channel 2 is to channel 1 shifted by a lag:
@@ -125,8 +134,9 @@ method, which also works with gaps in the data.
 | Peaks | Number of detected peaks in the segment | Should match the pulses you see. Fewer than 3 gives a warning. |
 | Period from peaks (mean ± SD) | Mean and SD of the time between adjacent peaks, with the number of cycles | **The main period estimate.** A large SD means an irregular rhythm or wrong peaks (missed or extra). |
 | Period from auto-correlation | Lag of the first auto-correlation peak | Should be close to the peak period. |
+| Regularity (auto-correlation at one period) | Height of the first auto-correlation peak, corrected for the overlap at that lag | **How regular the rhythm is.** About 1: every cycle is like the next. Lower: the cycles vary in length or shape, or noise is large. As a rough guide with ~50 frames: above 0.7 a clear, steady rhythm; 0.3–0.7 a rhythm with noticeable variation or noise; below ~0.3 little rhythm (noise alone typically gives 0–0.3 by chance). |
 | Dominant period (periodogram) | Period of the highest periodogram peak | Should be close too; coarser resolution. |
-| Correlation time (1/e) | Lag where the auto-correlation falls below 0.37 | How quickly the signal decorrelates; a measure of regularity. |
+| Correlation time (1/e) | Lag where the auto-correlation falls below 0.37 | How quickly the signal decorrelates. For a rhythm it is about 0.19 × the period, so it says little about regularity; use Regularity for that. |
 
 **For a pair of channels:**
 

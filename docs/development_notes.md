@@ -930,3 +930,38 @@ absolute prominence threshold in SD units).
 **Test:** `testCorrelationWindow/zScoreRescalesTheVelocityAxis` (velocities ×20). Off → on → off: each time the
 axis contains the whole curve, is less than 3× its range, and the label matches; it returns to the first limits. It
 fails on the previous code.
+
+## Correlation Analysis: regularity from the auto-correlation; correlation time explained (2026-12-08)
+
+**Problem:** the guide called the correlation time (where the auto-correlation first falls below 1/e) "a measure of
+regularity". For an oscillation it is set mainly by the period. A regular rhythm of period P has the
+auto-correlation cos(2πτ/P), which falls below 1/e at acos(1/e)/2π ≈ 0.19 P, however regular the rhythm is.
+
+**Change:**
+- `correlationXcorr` also returns `periodR`, the height of the first auto-correlation peak. It uses a parabolic
+  height, like the parabolic lag, and is corrected for the overlap at that lag (× n/(n − lag)).
+  - The correction is needed because `xcorr(...,'coeff')` divides by the energy of the whole series: a perfect
+    rhythm with a 7-frame period in 49 frames would otherwise show 0.86.
+  - The plotted curve stays uncorrected.
+- The results table (and so the exported results sheet) has a row, "regularity (auto-correlation at one period)",
+  after the auto-correlation period. The correlation time stays.
+
+**Checked on synthetic signals** (49 frames at 6 s, 40 s period):
+
+| Signal | Regularity | Correlation time |
+|---|---|---|
+| pure sine | 0.99 | 7.4 s |
+| sine with a harmonic | 0.97 | 6.7 s |
+| 15% period jitter | 0.93 | 7.4 s |
+| sine + noise SD 0.5 | 0.71 | 6.8 s |
+| white noise | 0.19 | 3.2 s |
+
+The correlation time hardly moves for the rhythms, as expected.
+
+**Guide:** the auto-correlation plot section and the results table explain both measures, with a rough guide for
+regularity: above 0.7 steady, 0.3–0.7 variable or noisy, below 0.3 little rhythm.
+
+**Tests:**
+- `testCorrelationAnalysis/regularityAndCorrelationTime`: a pure sine gives about 1; noise lowers it; noise alone
+  is lowest; the correlation time of a sine is 0.19 × its period.
+- `testCorrelationWindow` checks the new table row.

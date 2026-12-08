@@ -693,3 +693,48 @@ post-processing part of the two entries above is removed:
 Kept: the progress bar for each movie, the 1000×500 movie figure and frames, drawing into the movie's own axes, and
 hiding the movie figure before it is deleted. `testPostProcessButton/movieWindowShownWithProgressBar` checks the movie
 window and the progress bar; the two tests of the checkbox were removed.
+
+## Auto- and cross-correlation of the instantaneous velocity: computation (2026-12-07, beta2, phase 1)
+
+The planned analysis window (Results window → Data over time → Instantaneous Velocity → Correlation Analysis) is built
+in phases. Phase 1 adds the computation, independent of the GUI and tested on synthetic data:
+- **`correlationFeatureSeries`:** velocity per channel as in the Data over time plot: (peak location at f − at f−1) /
+  timePerFrame, for the steps inside the channel's `velocityStartStop` range, at the midpoint between the frames. A
+  value is indexed by the frame that ends its step, so a channel's valid range is [start+1, stop]. The default segment
+  for a pair is [later start + 1, earlier end], e.g. [16 45] and [18 48] give [19 45].
+- **`correlationPreprocess`:** fills NaN gaps of up to `maxGap` frames linearly and reports longer ones; detrends
+  (none / linear / polynomial / moving-average baseline); smooths; removes the mean; optional z-score.
+- **`correlationPeaks`:**
+  - `findpeaks` with a minimum prominence (default 10% of the range) and distance (2 frames);
+  - parabolic sub-sample peak times;
+  - periods between adjacent peaks;
+  - manual edits: removed peaks, and added ones snapped to the nearest local maximum.
+- **`correlationPairPeaks`:** one-to-one pairing, the closest pairs first, within a window (default half the period);
+  offset = t(B) − t(A), positive when A (the first selected channel) leads.
+- **`correlationXcorr`:**
+  - normalized auto-correlation: the first positive peak gives the period, plus the 1/e decay time;
+  - normalized cross-correlation computed as `xcorr(y, x)`, which peaks at +d when y lags x by d, the same sign as
+    the paired offset;
+  - the cross-correlation peak is the **highest** peak within half a period of lag 0. With a non-sinusoidal shape,
+    the plain "nearest peak" picked small side bumps (−3 s instead of +9 s).
+- **`correlationSurrogates`:** 95% band and p-value of the peak, against surrogates of the second series. The p-value
+  uses the largest r over all lags, which accounts for searching for the peak. **Phase randomization is the default.**
+  On synthetic data (8 seeds), circular shifts could not separate a coupled pair (p 0.11–0.19) from independent noise
+  (p 0.001–1). Phase randomization gave p 0.005–0.018 for coupled pairs and p > 0.1 for independent series. Its own
+  random stream (seed) keeps results repeatable without touching the global random state.
+- **`correlationSpectrum`:** Lomb-Scargle periodogram (`plomb`) and the dominant period.
+- **`correlationAnalyze`** runs it all on the chosen segment and channels (one or two), and returns one struct with
+  warnings and notes:
+  - warnings: a segment too short; fewer than 3 cycles, peaks or pairs; long NaN gaps;
+  - notes: about the samples per cycle (~6–7 for this data, so offsets are limited to about the frame interval); the
+    resolution of the period difference; the sign convention.
+- **The default maximum lag is half the segment**, not a quarter as first planned. A quarter of ~30 points is shorter
+  than one period, so the auto-correlation could not show its first period peak.
+- **Toolboxes:** `findpeaks` and `plomb` need the Signal Processing Toolbox (MATLAB Compiler packages it).
+
+`tests/testCorrelationAnalysis.m` uses 50 frames at 6 s, with a non-sinusoidal 40 s period drifting ±5%, varying
+peak heights and noise, and B lagging by 9 s, over 8 seeds. Results:
+- periods (peaks, auto-correlation and spectrum) within 6/3/4 s;
+- the paired offset and the cross-correlation lag within 2 s of 9 s;
+- the sign convention, one-to-one pairing, significance, repeatability, NaN gaps, short segments, 1/2/3 channels
+  and manual edits are also checked.

@@ -188,6 +188,57 @@ Settings marked "recomputes" update the plots at once; the significance needs **
 | Smoothing (frames) | Moving-average smoothing after detrending; 0 = off | 0 | 2–3 frames when noise creates double peaks. Smoothing broadens peaks and can merge close ones. Keep it well below the period. |
 | Z-score | Divides each series by its standard deviation (SD) | off | See below. |
 
+**Why detrend.** The ring's velocity often changes slowly over the movie: the ring speeds up or slows down as the
+wound closes. The pulses ride on top of this slow trend. The analysis is about the pulses, and the trend disturbs
+every method:
+- **Peaks:**
+  - On a rising or falling trend, each pulse is tilted. Its top shifts a little toward the rising side, and the
+    valley on one side becomes shallower.
+  - Small pulses on a steep slope may not be local maxima at all, and are missed.
+  - With Min prominence in **% of range**, a trend inflates the range, so the threshold becomes too high for the
+    pulses.
+- **Auto-correlation:** a trend makes the curve similar to itself over long lags, so the auto-correlation decays
+  slowly. The dip and the peak at one period are shallow or hidden.
+- **Cross-correlation:** two channels that both slow down over the movie correlate strongly even if their pulses are
+  unrelated. That inflates r and broadens the peak, which can hide the true lag. This is a classic source of spurious
+  correlation between time series.
+- **Periodogram:** a trend puts most of the power at the lowest frequencies, and the rhythm's peak is small beside it.
+
+Removing the trend leaves the pulses, so all four methods measure the rhythm, not the closure dynamics.
+
+**How the trend is found.** The trend is fitted to the velocity values **inside the segment**, separately for each
+channel, and then subtracted:
+- **None:** nothing is fitted.
+- **Linear** (default): the best-fitting straight line (least squares; MATLAB `detrend(y,1)`). Removes an overall
+  speed-up or slow-down.
+- **Polynomial:** the best-fitting curve of the chosen order (least squares; default 2, a parabola). Removes a curved
+  trend, e.g. fast at the start, slower in the middle and faster again.
+- **Baseline:** a moving average over the baseline window (default 7 frames), recomputed at every frame. At the
+  segment's ends the window shrinks to the frames available. Removes slow waves as well, keeping only the faster
+  changes: the pulses. The window must be longer than one pulse, about 1–2 periods. A window as short as a pulse
+  follows the pulses themselves and flattens them.
+
+The steps, in order, on the segment's values:
+1. fill short gaps;
+2. detrend;
+3. smooth (if set);
+4. subtract the mean;
+5. Z-score (if set).
+
+Two consequences:
+- **The analyzed curve is always centered on 0,** whatever the Detrend setting. With None it is only shifted, not
+  tilted.
+- **Changing the segment changes the trend,** because it is fitted to the segment's frames only. The same frame can
+  have a slightly different analyzed value with another segment.
+
+**Choosing a method:**
+- Start with **Linear**.
+- If the analyzed curve still bends, for example the pulses sit higher in the middle than at the ends, try
+  **Polynomial** (order 2).
+- If it wanders in slow waves, or the periodogram still piles up power at the left, try **Baseline**.
+- Keep the least flexible method that leaves a flat curve. A too-flexible trend (a high polynomial order, a short
+  baseline window) starts to remove the rhythm itself.
+
 **Z-score.** The name comes from statistics: a value's *z-score* is how many SDs it lies from the mean,
 z = (value − mean) / SD.
 - **The range after it:** each analyzed series has mean 0 and SD 1. The y axis is in SD units, not µm/s.

@@ -965,3 +965,26 @@ regularity: above 0.7 steady, 0.3–0.7 variable or noisy, below 0.3 little rhyt
 - `testCorrelationAnalysis/regularityAndCorrelationTime`: a pure sine gives about 1; noise lowers it; noise alone
   is lowest; the correlation time of a sine is 0.19 × its period.
 - `testCorrelationWindow` checks the new table row.
+
+## Correlation Analysis guide: why and how the trend is removed (2026-12-08)
+
+**Request:** explain how the trend is found, whether the curve is zero-centered after detrending, and why
+detrending is needed.
+
+**Added to the guide** (Parameters, Preprocessing):
+- **Why detrend:** a slow trend in the velocity disturbs each method.
+  - Peaks are tilted or missed, and a trend inflates the range behind "% of range".
+  - The auto-correlation decays slowly.
+  - Two channels with a common trend correlate spuriously.
+  - The periodogram is dominated by low frequencies.
+- **How the trend is found:** fitted to the segment only, per channel.
+  - Linear and Polynomial: least squares through `detrend`.
+  - Baseline: `movmean` with `'Endpoints','shrink'`.
+- **The order of the steps:** fill gaps, detrend, smooth, subtract the mean, Z-score.
+- **Consequences:**
+  - the analyzed curve always has mean 0, even with None;
+  - the trend changes with the segment.
+- **How to choose a method:** start with Linear; move to Polynomial or Baseline if the curve still bends or drifts;
+  use the least flexible method that works.
+
+Checked against `correlationPreprocess` and `correlationAnalyze`. No code changed.

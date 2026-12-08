@@ -98,13 +98,14 @@ label('Smoothing (frames, 0 = off)', 'Moving-average smoothing after detrending'
 smoothWindow = field(num2str(params.smoothWindow), 'Moving-average window; 0 = no smoothing');
 y = y - rowHeight;
 zscoreBox = uicontrol('Parent',panel, 'Style','checkbox', 'String','Z-score (divide by SD)', 'Value',params.zscore, ...
+    'Tooltip','Divide each series by its SD: mean 0, SD 1 (mostly within -3 to 3). Periods, correlations and offsets do not change', ...
     'Units','normalized', 'Position',[0.04 y 0.92 rowHeight*0.85], 'Callback', @(~,~) guarded(@settings_changed));
 
 heading('Peaks and pairing');
 label('Min prominence', 'Minimum peak prominence');
 prominence = field(num2str(params.minPeakProminence), 'Minimum prominence of a peak');
 label('Prominence as', '');
-prominenceMode = choice({'% of range','velocity units'}, 1, '% of the signal range in the segment, or absolute');
+prominenceMode = choice({'% of range','velocity units'}, 1, '% of the signal range in the segment, or absolute (um/s; SD units with Z-score)');
 label('Min distance (frames)', 'Minimum distance between peaks');
 minDistance = field(num2str(params.minPeakDistance), 'Minimum distance between peaks, in frames');
 label('Pairing window (blank = auto)', 'Maximum time between paired peaks');
@@ -413,6 +414,10 @@ end
         for ax = [axTime axAuto axCross axOffset axSpectrum]
             delete(allchild(ax));
         end
+        % the y limits follow the data again (finish_time_axes fixes them
+        % for the segment shading, which would keep the old range, e.g.
+        % the um/s range after switching Z-score on)
+        axTime.YLimMode = 'auto';
         rows = {};
         hold(axTime,'on');
         % optional, faint: the raw velocity over the whole range (its segment
@@ -422,6 +427,10 @@ end
             for k = 1:numel(params.channels)
                 ch = params.channels(k);
                 raw = series.values(ch,:) - mean(series.values(ch,inSegment), 'omitnan');
+                if params.zscore   % on the same scale as the z-scored curve
+                    sd = std(series.values(ch,inSegment), 'omitnan');
+                    if sd > 0, raw = raw / sd; end
+                end
                 plot(axTime, series.time/unitScale, raw, '-', 'Color', [info.colors{ch} 0.3], 'LineWidth', 1, ...
                     'HandleVisibility','off');
             end
@@ -547,7 +556,9 @@ end
         patch(axTime, segmentTimes([1 2 2 1]), limits([1 1 2 2]), [1 0.9 0.5], 'FaceAlpha', 0.25, ...
             'EdgeColor','none', 'HandleVisibility','off', 'Tag','segment', 'PickableParts','none');
         ylim(axTime, limits);
-        style(axTime, sprintf('Time (%s)', unit), 'Velocity, processed (\mum/s)', ...
+        yText = 'Velocity, processed (\mum/s)';
+        if params.zscore, yText = 'Velocity, processed (z-score, SD units)'; end
+        style(axTime, sprintf('Time (%s)', unit), yText, ...
             'Analyzed velocity (drag: segment; click a peak to remove it, near a curve to add one; dotted: pairs)');
     end
 

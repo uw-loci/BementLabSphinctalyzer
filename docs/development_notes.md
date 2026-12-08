@@ -792,3 +792,22 @@ oscillates weakly, so its numbers are only a check that the window works.
 - the time unit, invalid input and Reset;
 - the button in the Results window: enabled only for Instantaneous Velocity, opening the window, the 3-frame fixture
   reported as too short without an error, and closing with the Results window.
+
+## Correlation Analysis: plot the analyzed series; dominant period; guide (2026-12-07)
+
+- **Markers off the peaks.** The velocity plot drew the raw velocity, but peaks are found on the preprocessed series
+  (detrended, possibly smoothed), and the markers were placed at the sub-sample peak time with the raw value. Some
+  markers therefore sat beside the visible bumps. The plot now draws the analyzed series (bold) with the markers on
+  its peak frames and the pair lines between them. The raw velocity is drawn faintly over the whole range, shifted by
+  its segment mean, to help choose a segment. The measures still use the sub-sample peak times.
+- **Periodogram.** The dominant period was the highest peak over all frequencies, so leftover slow drift could win:
+  on the 49-frame test movie it gave 158–198 s, about the whole segment, while the auto-correlation gave about 16 s.
+  Now only periods that fit at least twice in the segment are searched (frequency ≥ 2 / duration), and the plot marks
+  that limit (dotted). The same movie now gives 16.5 s, matching the auto-correlation.
+  `testCorrelationAnalysis/dominantPeriodIgnoresSlowDrift` checks it with a strong drift and no detrending.
+- **`docs/correlation_analysis_guide.md`:** a user guide covering:
+  - the workflow, and how to read each plot and table row;
+  - every parameter, with its default and when to change it (including what Min distance and the auto pairing window
+    are);
+  - the surrogate significance test and why phase randomization is the default;
+  - limits, suggested methods text and references.

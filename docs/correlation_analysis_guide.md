@@ -1,0 +1,259 @@
+# Correlation Analysis guide
+
+The Correlation Analysis window measures the **rhythm of the ring's instantaneous velocity**. It gives:
+- **the period of each channel:** how long one pulse of the velocity takes;
+- **the offset between two channels:** which one pulses first, by how much, and whether that changes over time.
+
+The main answer comes from **peaks**: find each pulse, measure the time between pulses, and pair the pulses of two
+channels. Three other methods check it independently:
+- **auto-correlation;**
+- **cross-correlation;**
+- **the periodogram.**
+
+When the methods agree, the result is solid. When they disagree, the parameters or the data need a closer look.
+
+## Opening the window
+
+1. Open the results in the post-processing (Results) window.
+2. Under **Data over time**, choose **Instantaneous Velocity**.
+3. Click **Correlation Analysis**. The button is only active for Instantaneous Velocity.
+
+The window analyzes the selected image and the selected `Results_N.xlsx`. If you choose another results file in the
+list, the analysis window closes; open it again for the new one.
+
+**Where the velocity comes from.** It is the same velocity as in the Data over time plot: the change in peak location
+between two frames, divided by the time per frame. Each value belongs to a step between two frames and is plotted at
+the time halfway between them.
+
+## A typical workflow
+
+1. **Check the channels and the segment.**
+   - The first two channels are selected. Tick one channel for its rhythm alone, or two for their offset.
+   - The segment starts as the overlap of the channels' velocity ranges: the later start + 1 to the earlier end. The
+     ranges come from the post-processing "Velocity Range" settings.
+2. **Look at the top plot.** The triangles should sit on the pulses you would mark by eye. If some are missing or
+   extra, adjust **Min prominence** or **Min distance** (see Parameters).
+3. **Compare the period estimates** in the table: from peaks, from the auto-correlation and from the periodogram.
+   They should be similar.
+4. **Click Run** to get the significance (p) of the cross-correlation. Changing a setting recomputes everything else
+   at once, but not p, which takes a few seconds.
+5. **Read the offset:** its mean ± SD, the offset-over-time plot, the cross-correlation lag and p.
+
+## The plots
+
+### Analyzed velocity (top)
+- **Bold lines:** the velocity that is actually analyzed, after preprocessing (by default the linear trend is removed,
+  so it is centered on 0).
+- **Faint lines:** the raw velocity over the whole range, shifted to sit near the bold line, to help choose a
+  segment.
+- **Shaded area:** the segment. Drag across the plot to change it, or type the first and last frame on the left.
+- **Triangles:** the detected peaks. Peaks are found on the bold, analyzed curve, so a bump in the faint raw curve can
+  look different once the trend is removed.
+- **Dotted lines:** the paired peaks of the two channels.
+
+**Why a visible bump may have no triangle:**
+- it is smaller than **Min prominence** (how much a peak must stand out from its surroundings);
+- it is closer than **Min distance** to a taller peak;
+- it is the first or last point of the segment: a peak needs a lower point on both sides;
+- it was flattened by **Smoothing**.
+
+### Auto-correlation
+How similar a channel's velocity is to itself shifted by a lag:
+- **1 at lag 0;** for a rhythmic signal, it rises again at a lag of one period.
+- **The dashed line** marks the first peak after lag 0: the auto-correlation period.
+- **The dotted line at 1/e (0.37):** the lag where the curve first drops below it is the correlation time. A short
+  correlation time means the signal forgets its past quickly; a long one means slow, smooth changes.
+- **If there is no clear second peak,** the signal is not very rhythmic in this segment.
+
+### Cross-correlation
+How similar channel 2 is to channel 1 shifted by a lag:
+- **The red dot:** the main peak near lag 0. Its lag is the offset by this method; a positive lag means channel 1
+  leads.
+- **The grey band (after Run):** where 95% of the surrogate correlations fall (see "Significance" below). A peak
+  above the band is unlikely to be chance.
+- **One period of ambiguity:** for oscillations, the curve has a peak every period. The lag is ambiguous by one
+  period: an offset of +9 s with a 40 s period could also be read as −31 s. The window reports the peak within half a
+  period of zero.
+
+### Offset per paired cycle
+- **Dots:** the offset of each paired cycle, plotted over time.
+- **Dashed line and shaded band:** the mean and ± 1 SD.
+- **Reading it:**
+  - a flat row of points means a steady offset;
+  - a trend means the offset drifts, for example because one channel's period is slightly longer;
+  - scattered points mean the timing between channels is loose.
+
+### Periodogram
+How much of the signal's variation repeats at each frequency (frequency = 1 / period). It uses the Lomb-Scargle
+method, which also works with gaps in the data.
+- **A clear peak** means a dominant rhythm, and its period = 1 / its frequency.
+  - **The dashed line** marks the highest peak among the periods searched: the dominant period in the table.
+  - **The dotted line** marks the longest period searched: half the segment. A period must repeat at least twice in
+    the segment to be estimated; anything slower is drift, not rhythm.
+- **Broad or several peaks:** the rhythm is irregular, or there are several rhythms.
+- **Power piled up at the left:** slow drift; try the "Baseline" detrend.
+- **Resolution is coarse.** Frequencies can only be told apart in steps of about 1 / segment duration. With a 200 s
+  segment, periods near 40 s can only be resolved to within several seconds. The peak-based period is usually more
+  precise.
+
+## The results table
+
+**For each channel:**
+
+| Measure | Meaning | How to read it |
+|---|---|---|
+| Peaks | Number of detected peaks in the segment | Should match the pulses you see. Fewer than 3 gives a warning. |
+| Period from peaks (mean ± SD) | Mean and SD of the time between adjacent peaks, with the number of cycles | **The main period estimate.** A large SD means an irregular rhythm or wrong peaks (missed or extra). |
+| Period from auto-correlation | Lag of the first auto-correlation peak | Should be close to the peak period. |
+| Dominant period (periodogram) | Period of the highest periodogram peak | Should be close too; coarser resolution. |
+| Correlation time (1/e) | Lag where the auto-correlation falls below 0.37 | How quickly the signal decorrelates; a measure of regularity. |
+
+**For a pair of channels:**
+
+| Measure | Meaning | How to read it |
+|---|---|---|
+| Offset (mean ± SD) | Time of the channel 2 peak minus the channel 1 peak, over all paired cycles | **The main offset.** Positive: channel 1 leads. The SD shows how steady it is. |
+| Paired cycles | Number of peak pairs used | Fewer than 3 gives a warning. |
+| Cross-correlation peak | r and lag of the main cross-correlation peak | The lag should agree with the mean offset. r near 1 means very similar shapes and timing. |
+| Significance (p) | Share of surrogates reaching the observed peak (after Run) | p < 0.05: the channels are more synchronized than chance for signals with this rhythm. |
+
+**When the estimates disagree:**
+- **The peak period differs a lot from the other two:** usually peaks were missed or doubled. Check the triangles.
+- **The offset from peaks differs from the cross-correlation lag:** usually a pairing problem, or an offset close to
+  half a period (ambiguous).
+
+**Warnings (!) and notes** appear in the box at the bottom left:
+- a segment that is too short;
+- fewer than 3 cycles, peaks or pairs;
+- missing values filled or not filled;
+- few samples per cycle;
+- a period difference too small to resolve;
+- the offset sign convention.
+
+## Parameters
+
+Settings marked "recomputes" update the plots at once; the significance needs **Run**.
+
+### Channels
+- **What:** one or two channels.
+  - One gives its rhythm: peaks, auto-correlation and periodogram.
+  - Two also give the offset and cross-correlation.
+- **Order:** the first selected channel is "channel 1" in the offset sign.
+- **Three channels:** with three, analyze them in pairs. Selecting a third is refused until you untick one.
+
+### Segment (first and last frame)
+- **What:** the frames analyzed. A frame here is the frame that ends a velocity step.
+- **Default:** the overlap of the selected channels' velocity ranges, [later start + 1, earlier end]. Both channels
+  must have values at the same times for the correlation and the pairing.
+- **Adjust:** narrow it to leave out unstable parts (the start of closure, the last frames before closure). It cannot
+  go beyond the default range. **Default Segment** restores it.
+- **Rule of thumb:** use at least 3, better 5 or more, cycles.
+
+### Preprocessing
+| Setting | What it does | Default | When to change it |
+|---|---|---|---|
+| Detrend | Removes the slow trend before analysis: **None**, **Linear** (a straight line), **Polynomial** (a curve), **Baseline** (subtract a moving average) | Linear | Use **Baseline** when the velocity drifts in waves (power piled up at the left of the periodogram). Use **None** only if the velocity has no trend. |
+| Polynomial order | Order of the curve for Polynomial | 2 | 2–3 for a curved trend; higher orders can remove part of the rhythm. |
+| Baseline window (frames) | Width of the moving average for Baseline | 7 | About 1–2 periods in frames. Too short removes the rhythm itself. |
+| Smoothing (frames) | Moving-average smoothing after detrending; 0 = off | 0 | 2–3 frames when noise creates double peaks. Smoothing broadens peaks and can merge close ones. Keep it well below the period. |
+| Z-score | Divides each series by its standard deviation | off | Only changes amplitudes (useful when channels have very different ranges). Correlations and periods do not depend on it. |
+
+Short gaps (missing velocity values, up to 2 frames) are filled by linear interpolation, with a warning. Longer gaps
+stop the analysis of that channel: narrow the segment to avoid them.
+
+### Peaks and pairing
+| Setting | What it does | Default | When to change it |
+|---|---|---|---|
+| Min prominence | How much a peak must stand out from the lower points around it to count | 10 | Raise it if small noise bumps are marked; lower it if clear pulses are missed. |
+| Prominence as | **% of range** (of the analyzed segment) or **velocity units** (µm/s) | % of range | Velocity units give the same threshold for all movies; % adapts to each movie's amplitude. |
+| Min distance (frames) | The **minimum distance between two neighboring peaks**. When two peaks are closer, only the taller is kept. | 2 (adjacent frames cannot both be peaks anyway, so this rarely removes anything) | Set to about **half the expected period in frames** (e.g. 3 for a period of 6–7 frames) to remove double peaks on one pulse. Never more than the period, or real peaks are lost. |
+| Pairing window | The longest time allowed between the paired peaks of two channels (s) | blank = **auto** | See below. |
+
+**How pairing works:**
+1. Each channel 1 peak may be paired with one channel 2 peak.
+2. The closest pairs in time are taken first, and each peak is used only once.
+3. Only peaks closer than the pairing window are paired.
+
+**The pairing window in auto mode is half the mean period from peaks of the two channels.** For example, periods of
+38 s and 42 s give a window of 20 s. Half a period is the natural limit: an offset beyond half a period is
+indistinguishable from the opposite offset to the next cycle. A peak with no partner within the window stays unpaired,
+for example a missed peak in the other channel.
+- **Set it smaller** when the channels are tightly coupled, to avoid pairing a peak with the wrong cycle.
+- **Set it larger** only if you know the offset exceeds half a period.
+
+### Correlation and significance
+| Setting | What it does | Default | When to change it |
+|---|---|---|---|
+| Max lag (frames) | Largest lag shown and searched in the correlations | blank = half the segment | It must cover at least one period, or the auto-correlation period cannot be found. Larger lags rest on fewer overlapping points and are noisier. |
+| Surrogates | Number of surrogates for p; 0 = no significance | 1000 | 1000 gives p to about ±0.01. Use 5000 for a final figure if p is near 0.05. |
+| Surrogate method | **Phase randomization** or **Circular shift** (see below) | Phase randomization | Keep phase randomization for short rhythmic series; circular shift is for comparison or long, irregular recordings. |
+| Time unit | s or min for all times in plots and table | s | Display only. |
+
+## Significance: what the surrogates are
+
+A **surrogate** is a fake version of channel 2 that keeps its character but has **no real timing relationship to
+channel 1**.
+1. The cross-correlation of channel 1 with 1000 surrogates gives the range of correlations expected by chance. That is
+   the grey band.
+2. **p** is the share of surrogates whose highest correlation over all lags reaches the observed peak. Taking the
+   highest over all lags accounts for having searched for the peak.
+
+**Why not a textbook p-value for r?** It assumes every time point is independent. In a rhythmic signal, neighboring
+points are not independent, so two unrelated rhythms easily reach r = 0.5 and would look significant. Surrogates with
+the same rhythm avoid that.
+
+**The two methods:**
+- **Phase randomization** (default):
+  - **How:** splits channel 2 into its frequency components and gives each a random phase.
+  - **Keeps:** the power at each frequency, i.e. the period and regularity of the rhythm.
+  - **Breaks:** when its cycles happen relative to channel 1.
+  - This is the standard test for correlations between autocorrelated series (Theiler et al. 1992; Ebisuzaki 1997).
+  - On synthetic data like ours (about 7 cycles), it gave p = 0.005–0.018 for coupled channels and p > 0.1 for
+    unrelated ones.
+- **Circular shift:**
+  - **How:** slides channel 2 by a random number of frames, wrapping the end to the start.
+  - **Keeps:** its exact values.
+  - **The problem:** with only a few regular cycles, shifts of about one period line the rhythm up again, so the test
+    loses power. On the same synthetic data it gave p = 0.11–0.19 even for coupled channels.
+  - It is common and fine for long recordings with many irregular events.
+
+**Reading p:**
+- **p < 0.05:** the two channels are more synchronized than two independent signals with the same rhythms would be
+  by chance.
+- **It does not say which channel drives the other.** The offset sign says which comes first.
+- **With few cycles,** a real coupling can still give p > 0.05. Report the offset with its SD and number of cycles in
+  either case.
+
+## Limits to keep in mind
+
+- **Time resolution:** with ~6–7 frames per period, peaks are located to within a fraction of a frame by fitting a
+  parabola through the top three points. Offsets much smaller than the frame interval are still uncertain.
+- **Few cycles:** periods, offsets and p from fewer than about 5 cycles are rough. The window warns below 3.
+- **Close periods:** two channels whose periods differ by ΔP need about P / ΔP cycles to tell the periods apart. The
+  window notes when the segment is too short for that.
+- **Results files:** the analysis uses the velocity ranges and peak locations of the selected `Results_N.xlsx`.
+  Change the velocity range in post-processing and write the results again to change the default segment.
+
+## Suggested methods text
+
+> Oscillations of the instantaneous ring velocity were analyzed in Sphinctalyzer (v0.3.0). Velocity series of each
+> channel were linearly detrended over the common analysis window. Peaks were detected with a minimum prominence of
+> 10% of the signal range and located with sub-frame precision by parabolic interpolation. The period was the mean
+> interval between successive peaks. The offset between channels was the mean time difference of peaks paired one to
+> one within half a period. Periods and offsets were confirmed by the normalized auto- and cross-correlation and by
+> the Lomb-Scargle periodogram. The significance of the cross-correlation peak was assessed with 1000
+> phase-randomized surrogates of the second channel (Theiler et al., 1992; Ebisuzaki, 1997).
+
+Adjust the parameters in the text to the ones you used.
+
+## References
+
+- Theiler J, Eubank S, Longtin A, Galdrikian B, Farmer JD (1992). Testing for nonlinearity in time series: the method
+  of surrogate data. *Physica D* 58:77–94.
+- Ebisuzaki W (1997). A method to estimate the statistical significance of a correlation when the data are serially
+  correlated. *Journal of Climate* 10:2147–2153.
+- Schreiber T, Schmitz A (2000). Surrogate time series. *Physica D* 142:346–382.
+- Pyper BJ, Peterman RM (1998). Comparison of methods to account for autocorrelation in correlation analyses of fish
+  data. *Canadian Journal of Fisheries and Aquatic Sciences* 55:2127–2140.
+- Lomb NR (1976). Least-squares frequency analysis of unequally spaced data. *Astrophysics and Space Science*
+  39:447–462; Scargle JD (1982). *Astrophysical Journal* 263:835–853.

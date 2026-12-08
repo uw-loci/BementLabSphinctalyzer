@@ -57,6 +57,7 @@ The general workflow for processing image(s) in the Sphinctalyzer tool is listed
   <ul>
     <li>On the image timepoints viewer, you can slide through the timepoints, change the channel, and customize the colormap of the current image.</li>
     <li>Use the movie plot options panel to edit the axes, legend location, background color, and other parameters for the line scan movie, then click the "Write Movie" button. You will be prompted to either overwrite an existing line scan or create a new one. A progress bar shows how far each movie is.</li>
+    <li>To measure the rhythm of the ring's velocity, choose "Instantaneous Velocity" under "Data over time" and click "Correlation Analysis": the period of each channel and the offset between two channels, from peaks, auto- and cross-correlation and a periodogram. See the <a href="docs/correlation_analysis_guide.md">Correlation Analysis guide</a>.</li>
     <li>You can navigate between different images in a batch using Image Queue Table.</li>
   </li>
   </ul>

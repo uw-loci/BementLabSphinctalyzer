@@ -3,5 +3,5 @@ function version = sphinctalyzerVersion()
 % build/buildStandalone.m for the standalone app. Change it here only.
 % Beta builds for testing: '0.3.0-beta1', '0.3.0-beta2', ...; the final
 % release: '0.3.0'. MATLAB Compiler gets only the numeric part.
-version = '0.3.0-beta1';
+version = '0.3.0-beta2';
 end

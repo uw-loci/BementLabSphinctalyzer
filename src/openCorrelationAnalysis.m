@@ -6,7 +6,10 @@ function fig = openCorrelationAnalysis(series, info)
 %   info: title (image and results file), colors (one RGB per channel)
 % Changing a setting recomputes at once without the significance test;
 % Run also computes the significance (surrogates take a few seconds).
-% The segment can be typed in or dragged on the time-series plot.
+% The segment can be typed in or dragged on the time-series plot. Clicking
+% a peak on that plot removes it; clicking elsewhere near a curve adds a
+% peak there (snapped to the nearest local maximum). Edits are kept as
+% frame numbers per channel, so they survive changes of segment and settings.
 
 params = correlationParameters();
 nChannels = numel(series.channelNames);
@@ -14,6 +17,7 @@ params.channels = 1:min(2, nChannels);
 results = [];
 significanceDone = false;
 dragStart = [];
+edits = repmat(struct('added', [], 'removed', []), 1, nChannels);   % manual peak edits, in frames
 if ~isfield(info, 'colors') || numel(info.colors) < nChannels
     info.colors = num2cell(lines(nChannels), 2);
 end
@@ -120,6 +124,11 @@ uicontrol('Parent',panel, 'Style','pushbutton', 'String','Run', 'FontWeight','bo
 uicontrol('Parent',panel, 'Style','pushbutton', 'String','Reset', 'Units','normalized', ...
     'Position',[0.52 y 0.44 rowHeight*1.2], 'Tooltip','Default settings', ...
     'Callback', @(~,~) guarded(@reset_settings));
+y = y - rowHeight*1.3;
+uicontrol('Parent',panel, 'Style','pushbutton', 'String','Restore Auto-Detection', 'Units','normalized', ...
+    'Position',[0.04 y 0.92 rowHeight*1.1], ...
+    'Tooltip','Undo all manual peak edits (click a peak on the velocity plot to remove it, click near a curve to add one)', ...
+    'Callback', @(~,~) guarded(@restore_auto_detection));
 messages = uicontrol('Parent',panel, 'Style','listbox', 'String',{}, 'Max',2, 'Value',[], ...
     'ForegroundColor',[0 0 0], 'BackgroundColor',[1 1 1], 'Units','normalized', ...
     'Position',[0.04 0.01 0.92 y-0.02], 'Tooltip','Warnings (!) and notes');
@@ -135,6 +144,7 @@ resultsTable = uitable('Parent',fig, 'Units','normalized', 'Position',[0.23 0.00
     'ForegroundColor',[0 0 0], 'BackgroundColor',[1 1 1; 0.94 0.94 0.94]);   % readable in macOS dark mode
 
 setappdata(fig, 'selectSegmentTimes', @(t1, t2) guarded(@() select_segment(t1, t2)));   % for tests
+setappdata(fig, 'clickVelocityPlot', @(t, v) guarded(@() edit_peak(t, v)));             % for tests
 default_segment();
 
 %% callbacks
@@ -241,7 +251,15 @@ default_segment();
         if ~withSignificance
             run.surrogates = 0;
         end
-        results = correlationAnalyze(series, run);
+        segment = current_segment(run.segment);
+        runEdits = repmat(struct('added', [], 'removed', []), 1, numel(params.channels));
+        for k = 1:numel(params.channels)
+            e = edits(params.channels(k));
+            runEdits(k).added = e.added(e.added >= segment(1) & e.added <= segment(2)) - segment(1) + 1;
+            runEdits(k).removed = e.removed(e.removed >= segment(1) & e.removed <= segment(2)) - segment(1) + 1;
+        end
+        results = correlationAnalyze(series, run, runEdits);
+        results.edits = edits;   % frames, per channel (saved with the results)
         significanceDone = withSignificance && params.surrogates > 0;
         params.segment = results.segment;
         set(segmentFirst, 'String', num2str(results.segment(1)));
@@ -289,8 +307,24 @@ default_segment();
             plot(axTime, results.time/unitScale, c.processed, '-', 'Color', info.colors{ch}, 'LineWidth', 1.5, ...
                 'DisplayName', c.name);
             if isempty(c.peaks), continue; end
-            plot(axTime, results.time(c.peaks.index)/unitScale, c.processed(c.peaks.index), 'v', 'MarkerSize', 8, ...
-                'MarkerFaceColor', info.colors{ch}, 'MarkerEdgeColor', 'k', 'HandleVisibility','off');
+            peakFrames = results.frames(c.peaks.index);
+            manual = ismember(peakFrames, edits(ch).added);
+            plot(axTime, results.time(c.peaks.index(~manual))/unitScale, c.processed(c.peaks.index(~manual)), 'v', ...
+                'MarkerSize', 8, 'MarkerFaceColor', info.colors{ch}, 'MarkerEdgeColor', 'k', 'HandleVisibility','off');
+            if any(manual)   % added by hand: a star
+                plot(axTime, results.time(c.peaks.index(manual))/unitScale, c.processed(c.peaks.index(manual)), 'p', ...
+                    'MarkerSize', 12, 'MarkerFaceColor', info.colors{ch}, 'MarkerEdgeColor', 'k', 'HandleVisibility','off');
+            end
+            removed = find(ismember(results.frames, edits(ch).removed));
+            if ~isempty(removed)   % removed by hand: a grey cross
+                plot(axTime, results.time(removed)/unitScale, c.processed(removed), 'x', 'MarkerSize', 10, ...
+                    'LineWidth', 2, 'Color', [0.5 0.5 0.5], 'HandleVisibility','off');
+            end
+            nAdded = nnz(ismember(edits(ch).added, results.frames));
+            nRemoved = numel(removed);
+            if nAdded + nRemoved > 0
+                rows = [rows; {sprintf('%s: manual peak edits', c.name), sprintf('%d added, %d removed', nAdded, nRemoved)}]; %#ok<AGROW>
+            end
             hold(axAuto,'on');
             plot(axAuto, c.auto.lag/unitScale, c.auto.r, 'Color', info.colors{ch}, 'LineWidth', 1.5, 'DisplayName', c.name);
             if ~isnan(c.auto.period)
@@ -370,7 +404,7 @@ default_segment();
             'EdgeColor','none', 'HandleVisibility','off', 'Tag','segment', 'PickableParts','none');
         ylim(axTime, limits);
         style(axTime, sprintf('Time (%s)', unit), 'Velocity, processed (\mum/s)', ...
-            'Analyzed velocity (shaded: segment, drag to change; triangles: peaks; dotted: pairs)');
+            'Analyzed velocity (drag: segment; click a peak to remove it, near a curve to add one; dotted: pairs)');
     end
 
     function style(ax, xText, yText, titleText)
@@ -407,9 +441,73 @@ default_segment();
         times = [dragStart point(1,1)] * unitScale;
         dragStart = [];
         if abs(diff(times)) < series.timePerFrame
-            return   % a click, not a drag
+            edit_peak(times(2), point(1,2));   % a click, not a drag
+            return
         end
         select_segment(times(1), times(2));
+    end
+
+%% manual peak correction
+    function segment = current_segment(requested)
+        % the segment correlationAnalyze will use (default range, clamped)
+        default = [max(series.validRange(params.channels,1)) min(series.validRange(params.channels,2))];
+        segment = default;
+        if ~isempty(requested)
+            segment = [max(requested(1), default(1)) min(requested(2), default(2))];
+        end
+    end
+
+    function edit_peak(t, v)
+        % a click at time t (s) and velocity v on the velocity plot: remove
+        % the peak there, or add one on the nearest curve
+        if isempty(results.channel), return; end
+        dt = series.timePerFrame;
+        limits = ylim(axTime);
+        best = Inf; bestChannel = 0; bestFrame = [];
+        for k = 1:numel(results.channel)
+            c = results.channel(k);
+            if isempty(c.peaks), continue; end
+            dx = abs(results.time(c.peaks.index) - t) / dt;
+            dy = abs(c.processed(c.peaks.index) - v) / diff(limits);
+            distance = hypot(dx/0.6, dy/0.08);   % within ~0.6 frame and 8% of the plot height
+            [d, i] = min(distance);
+            if d <= 1 && d < best
+                best = d; bestChannel = params.channels(k); bestFrame = results.frames(c.peaks.index(i));
+            end
+        end
+        if bestChannel > 0
+            e = edits(bestChannel);
+            if ismember(bestFrame, e.added)
+                e.added = setdiff(e.added, bestFrame);       % undo a manual addition
+            else
+                e.removed = union(e.removed, bestFrame);     % remove an auto-detected peak
+            end
+            edits(bestChannel) = e;
+            analyze(false);
+            return
+        end
+        % add a peak on the curve closest to the click
+        i = min(max(round((t - results.time(1)) / dt) + 1, 1), numel(results.time));
+        gaps = arrayfun(@(c) abs(c.processed(i) - v), results.channel);
+        if isempty(gaps) || min(gaps) > 0.15 * diff(limits)
+            return   % not near a curve
+        end
+        [~, k] = min(gaps);
+        c = results.channel(k);
+        frame = results.frames(correlationSnapToPeak(c.processed, i));
+        e = edits(params.channels(k));
+        if ismember(frame, e.removed)
+            e.removed = setdiff(e.removed, frame);   % bring back a removed peak
+        elseif ~ismember(frame, results.frames(c.peaks.index))
+            e.added = union(e.added, frame);
+        end
+        edits(params.channels(k)) = e;
+        analyze(false);
+    end
+
+    function restore_auto_detection()
+        edits = repmat(struct('added', [], 'removed', []), 1, nChannels);
+        analyze(false);
     end
 end
 

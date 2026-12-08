@@ -24,7 +24,7 @@ else
 end
 index = setdiff(index, edits.removed);
 for a = edits.added(:)'
-    index(end+1) = snapToLocalMaximum(y, a); %#ok<AGROW>
+    index(end+1) = correlationSnapToPeak(y, a); %#ok<AGROW>
 end
 index = unique(index);
 time = t(index);
@@ -43,19 +43,5 @@ peaks = struct('index', index, 'time', time, 'value', y(index), 'period', period
 if isempty(period)
     peaks.periodMean = NaN;
     peaks.periodSD = NaN;
-end
-end
-
-function i = snapToLocalMaximum(y, i)
-% climb to the nearest local maximum
-i = min(max(round(i), 1), numel(y));
-while true
-    if i > 1 && y(i-1) > y(i)
-        i = i - 1;
-    elseif i < numel(y) && y(i+1) > y(i)
-        i = i + 1;
-    else
-        return
-    end
 end
 end

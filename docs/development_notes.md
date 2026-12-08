@@ -811,3 +811,17 @@ oscillates weakly, so its numbers are only a check that the window works.
     are);
   - the surrogate significance test and why phase randomization is the default;
   - limits, suggested methods text and references.
+
+## Correlation Analysis: markers follow the settings; raw velocity optional (2026-12-07)
+
+- **Markers did not follow the settings.** Changing Detrend (or any setting) did not seem to move the peak markers.
+  The peaks were recomputed, but `cla` does not delete objects with `HandleVisibility 'off'`: the markers, pair
+  lines, guide lines and segment shading. So old markers stayed on screen next to the new ones, and their number grew
+  with each change. Each plot is now cleared with `delete(allchild(ax))`.
+- **Two lines per channel.** The faint raw velocity ran almost parallel to the analyzed curve inside the segment and
+  looked like a doubled line. It is now drawn only when **Show raw velocity** (below the segment) is ticked; it is
+  off by default.
+
+`testCorrelationWindow/plotFollowsSettingsAndRawIsOptional` changes Detrend three times and checks that there is
+exactly one marker set per channel, at the current peak frames, and that the raw velocity appears only with the
+checkbox. It fails without the fix.

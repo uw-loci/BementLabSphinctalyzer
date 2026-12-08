@@ -44,11 +44,13 @@ the time halfway between them.
 ### Analyzed velocity (top)
 - **Bold lines:** the velocity that is actually analyzed, after preprocessing (by default the linear trend is removed,
   so it is centered on 0).
-- **Faint lines:** the raw velocity over the whole range, shifted to sit near the bold line, to help choose a
-  segment.
+- **Faint lines (optional):** tick **Show raw velocity** (below the segment) to also draw the raw velocity over the
+  whole range, shifted to sit near the bold line. It helps choose a segment; it is off by default because inside the
+  segment it runs almost parallel to the analyzed curve.
 - **Shaded area:** the segment. Drag across the plot to change it, or type the first and last frame on the left.
-- **Triangles:** the detected peaks. Peaks are found on the bold, analyzed curve, so a bump in the faint raw curve can
-  look different once the trend is removed.
+- **Triangles:** the detected peaks. Peaks are found on the bold, analyzed curve, so a bump in the raw velocity can
+  look different once the trend is removed. Changing Detrend or Smoothing changes the analyzed curve and therefore
+  which peaks are found.
 - **Dotted lines:** the paired peaks of the two channels.
 
 **Why a visible bump may have no triangle:**

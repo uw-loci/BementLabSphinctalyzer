@@ -584,11 +584,17 @@ function sphinctalyzerOutput(objarray)
         set(sliderTimepoint,'max',obj.timepointEnd - obj.timepointStart +1)
         set(sliderTimepoint,'SliderStep',[1 1]/(obj.timepointEnd - obj.timepointStart))
         set(sliderTimepoint,'Value',1)
-        I = bf_reader(iTimepoint, iChannel);
-        imagesc(I,'Parent',imgAx);
-        set(imgAx,'YTick',[],'XTick',[]);
-        colormap(imgAx,obj.colormap)
-        axis image equal
+        % the original image is optional: the movies and results do not need it
+        if isfile(fullfile(obj.imagePath, obj.imageName))
+            I = bf_reader(iTimepoint, iChannel);
+            imagesc(I,'Parent',imgAx);
+            set(imgAx,'YTick',[],'XTick',[]);
+            colormap(imgAx,obj.colormap)
+            axis image equal
+        else
+            cla(imgAx);
+            fprintf('Original image not found: %s \n   Only the "Image Timepoints" view needs it. \n', fullfile(obj.imagePath, obj.imageName))
+        end
         drawnow
         update_image_data_panel(iTimepoint)
         set(labelTitle, 'String', sprintf('Current Frame = %d/%d', iTimepoint + obj.timepointStart - 1, obj.nTimepoints))
@@ -744,6 +750,11 @@ function sphinctalyzerOutput(objarray)
     
     function I = bf_reader(iTimepoint, iChannel)
         obj = objarray(currentObj);
+        if ~isfile(fullfile(obj.imagePath, obj.imageName))
+            error(['The original image was not found:\n%s\n' ...
+                'The "Image Timepoints" view needs it; the movies and results work without it.'], ...
+                fullfile(obj.imagePath, obj.imageName));
+        end
         bfRederinfo = bfGetReader(fullfile(obj.imagePath, obj.imageName));
         bfRederinfo.setSeries(0);
         iPlane =  bfRederinfo.getIndex(0, iChannel - 1, iTimepoint+obj.timepointStart - 2) + 1;

@@ -102,6 +102,15 @@ classdef testPostProcessButton < matlab.unittest.TestCase
             testCase.verifyEmpty(findall(mainWindow,'Type','line'), 'Nothing should be drawn into the analysis window');
         end
 
+        function postProcessWithoutOriginalImage(testCase)
+            % opening the original images is optional: the results open without it
+            delete(fullfile(testCase.Images, testCase.ImageName));
+            testCase.openMainWindow();
+            testCase.postProcess('YES');
+            testCase.verifyTrue(isfile(fullfile(testCase.Data,'sphincRedo','Results_1.xlsx')));
+            testCase.verifyResultsWindowOpenWithoutError();
+        end
+
         function postProcessNoKeepsResults(testCase)
             evalc('createNewMovie_post(testCase.Data)');
             resultsFile = fullfile(testCase.Data,'sphincRedo','Results_1.xlsx');

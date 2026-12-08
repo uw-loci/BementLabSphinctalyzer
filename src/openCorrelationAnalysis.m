@@ -3,7 +3,11 @@ function fig = openCorrelationAnalysis(series, info)
 % velocity, opened from the Results window (Data over time: Instantaneous
 % Velocity, "Correlation Analysis").
 %   series: from correlationFeatureSeries
-%   info: title (image and results file), colors (one RGB per channel)
+%   info: title (image and results file), colors (one RGB per channel),
+%   folder (the sphincRedo folder: correlation_parameters.xlsx is read from
+%   and saved there, results are exported there), source (the Results_N.xlsx
+%   path), resultsName (e.g. 'Results_1') and allFolders (the sphincRedo
+%   folders of all images, for saving common settings); all optional
 % Changing a setting recomputes at once without the significance test;
 % Run also computes the significance (surrogates take a few seconds).
 % The segment can be typed in or dragged on the time-series plot. Clicking
@@ -33,7 +37,7 @@ fig = figure('Name', sprintf('Correlation Analysis: %s', info.title), 'NumberTit
 %% left: settings
 panel = uipanel('Parent',fig, 'Units','normalized', 'Position',[0.005 0.005 0.215 0.99], ...
     'Title','Settings', 'FontSize',11);
-rowHeight = 0.032; y = 0.965;
+rowHeight = 0.0275; y = 0.97;
     function h = label(text, tip)
         y = y - rowHeight;
         h = uicontrol('Parent',panel, 'Style','text', 'String',text, 'HorizontalAlignment','left', ...
@@ -129,6 +133,21 @@ uicontrol('Parent',panel, 'Style','pushbutton', 'String','Restore Auto-Detection
     'Position',[0.04 y 0.92 rowHeight*1.1], ...
     'Tooltip','Undo all manual peak edits (click a peak on the velocity plot to remove it, click near a curve to add one)', ...
     'Callback', @(~,~) guarded(@restore_auto_detection));
+y = y - rowHeight*1.3;
+uicontrol('Parent',panel, 'Style','pushbutton', 'String','Save Parameters', 'Units','normalized', ...
+    'Position',[0.04 y 0.44 rowHeight*1.1], ...
+    'Tooltip','Save the settings and peak edits to correlation_parameters.xlsx (used when the window opens)', ...
+    'Callback', @(~,~) guarded(@save_parameters));
+uicontrol('Parent',panel, 'Style','pushbutton', 'String','Load Parameters', 'Units','normalized', ...
+    'Position',[0.52 y 0.44 rowHeight*1.1], ...
+    'Tooltip','Load settings from a correlation_parameters.xlsx or Correlation_*.xlsx file', ...
+    'Callback', @(~,~) guarded(@load_parameters));
+y = y - rowHeight*1.3;
+uicontrol('Parent',panel, 'Style','pushbutton', 'String','Export Results', 'Units','normalized', ...
+    'Position',[0.04 y 0.92 rowHeight*1.1], ...
+    'Tooltip',['Save the results table, per-cycle periods and offsets, and the settings to an xlsx file. ' ...
+        'Right-click a plot to export it.'], ...
+    'Callback', @(~,~) guarded(@export_results));
 messages = uicontrol('Parent',panel, 'Style','listbox', 'String',{}, 'Max',2, 'Value',[], ...
     'ForegroundColor',[0 0 0], 'BackgroundColor',[1 1 1], 'Units','normalized', ...
     'Position',[0.04 0.01 0.92 y-0.02], 'Tooltip','Warnings (!) and notes');
@@ -143,9 +162,27 @@ resultsTable = uitable('Parent',fig, 'Units','normalized', 'Position',[0.23 0.00
     'ColumnName',{'Measure','Value'}, 'RowName',[], 'ColumnWidth',{360, 420}, ...
     'ForegroundColor',[0 0 0], 'BackgroundColor',[1 1 1; 0.94 0.94 0.94]);   % readable in macOS dark mode
 
+% right-click a plot to export it
+for plotAxes = [axTime axAuto axCross axOffset axSpectrum]
+    menu = uicontextmenu(fig);
+    uimenu(menu, 'Text','Export Image...', 'MenuSelectedFcn', @(~,~) guarded(@() export_plot(plotAxes, 'image')));
+    uimenu(menu, 'Text','Edit in New Window', 'MenuSelectedFcn', @(~,~) guarded(@() export_plot(plotAxes, 'window')));
+    uimenu(menu, 'Text','Save .fig and Data (CSV)...', 'MenuSelectedFcn', @(~,~) guarded(@() export_plot(plotAxes, 'figdata')));
+    plotAxes.ContextMenu = menu;
+end
+if ~isfield(info, 'folder'), info.folder = pwd; end
+if ~isfield(info, 'source'), info.source = ''; end
+if ~isfield(info, 'resultsName'), info.resultsName = 'Results'; end
+if ~isfield(info, 'allFolders') || isempty(info.allFolders), info.allFolders = {info.folder}; end
+parameterFile = fullfile(info.folder, 'correlation_parameters.xlsx');
+
 setappdata(fig, 'selectSegmentTimes', @(t1, t2) guarded(@() select_segment(t1, t2)));   % for tests
 setappdata(fig, 'clickVelocityPlot', @(t, v) guarded(@() edit_peak(t, v)));             % for tests
-default_segment();
+if isfile(parameterFile)
+    guarded(@() apply_parameters(parameterFile));   % the settings saved for this image
+else
+    default_segment();
+end
 
 %% callbacks
     function guarded(callback)
@@ -192,19 +229,114 @@ default_segment();
 
     function reset_settings()
         defaults = correlationParameters();
-        set(detrendChoice, 'Value', 2);
-        set(polynomialOrder, 'String', num2str(defaults.polynomialOrder));
-        set(baselineWindow, 'String', num2str(defaults.baselineWindow));
-        set(smoothWindow, 'String', num2str(defaults.smoothWindow));
-        set(zscoreBox, 'Value', defaults.zscore);
-        set(prominence, 'String', num2str(defaults.minPeakProminence));
-        set(prominenceMode, 'Value', 1);
-        set(minDistance, 'String', num2str(defaults.minPeakDistance));
-        set([pairingWindow maxLag], 'String', '');
-        set(surrogates, 'String', num2str(defaults.surrogates));
-        set(surrogateMethod, 'Value', 1);
-        set(timeUnit, 'Value', 1);
+        defaults.channels = params.channels;   % keep the selected channels
+        set_controls(defaults);
         default_segment();
+    end
+
+    function set_controls(p)
+        % show settings p in the controls and use them
+        set(detrendChoice, 'Value', find(strcmp(p.detrendMethod, {'none','linear','polynomial','baseline'})));
+        set(polynomialOrder, 'String', num2str(p.polynomialOrder));
+        set(baselineWindow, 'String', num2str(p.baselineWindow));
+        set(smoothWindow, 'String', num2str(p.smoothWindow));
+        set(zscoreBox, 'Value', p.zscore);
+        set(prominence, 'String', num2str(p.minPeakProminence));
+        set(prominenceMode, 'Value', 2 - p.prominenceRelative);
+        set(minDistance, 'String', num2str(p.minPeakDistance));
+        set(pairingWindow, 'String', num2str(p.pairingWindow));
+        set(maxLag, 'String', num2str(p.maxLag));
+        set(surrogates, 'String', num2str(p.surrogates));
+        set(surrogateMethod, 'Value', find(strcmp(p.surrogateMethod, {'phase','circular'})));
+        set(timeUnit, 'Value', find(strcmp(p.timeUnit, {'s','min'})));
+        for ch = 1:nChannels
+            channelBoxes(ch).Value = ismember(ch, p.channels);
+        end
+        params = p;
+    end
+
+    function apply_parameters(file)
+        [loaded, loadedEdits] = correlationParameterFile('read', file, series.channelNames);
+        loaded.channels = loaded.channels(loaded.channels <= nChannels);
+        if isempty(loaded.channels)
+            loaded.channels = 1:min(2, nChannels);
+        end
+        set_controls(loaded);
+        edits = loadedEdits;
+        analyze(false);
+    end
+
+    function save_parameters()
+        read_settings();
+        folders = {info.folder};
+        if numel(info.allFolders) > 1
+            answer = questdlg(sprintf(['Save the settings for this image only, or for all %d images in the Results window?\n' ...
+                '(Manual peak edits are saved for this image only.)'], numel(info.allFolders)), ...
+                'Save Parameters', 'This image', 'All images', 'Cancel', 'This image');
+            switch answer
+                case 'All images'
+                    folders = info.allFolders;
+                case 'This image'
+                otherwise
+                    return
+            end
+        end
+        noEdits = repmat(struct('added', [], 'removed', []), 1, nChannels);
+        for f = 1:numel(folders)
+            imageEdits = noEdits;
+            if strcmp(folders{f}, info.folder), imageEdits = edits; end
+            correlationParameterFile('write', fullfile(folders{f}, 'correlation_parameters.xlsx'), ...
+                params, series.channelNames, imageEdits);
+        end
+        msgbox(sprintf('Settings saved to correlation_parameters.xlsx in %d folder(s):\n%s', numel(folders), ...
+            strjoin(folders, newline)), 'Save Parameters');
+    end
+
+    function load_parameters()
+        [name, folder] = uigetfile({'*.xlsx','Settings (*.xlsx)'}, 'Load Correlation Analysis settings', ...
+            fullfile(info.folder, 'correlation_parameters.xlsx'));
+        if isequal(name, 0), return; end
+        apply_parameters(fullfile(folder, name));
+    end
+
+    function export_results()
+        names = series.channelNames(params.channels);
+        suggested = fullfile(info.folder, sprintf('Correlation_%s_%s.xlsx', info.resultsName, strjoin(names, '-')));
+        [name, folder] = uiputfile({'*.xlsx','Excel workbook (*.xlsx)'}, 'Export Results', suggested);
+        if isequal(name, 0), return; end
+        if ~significanceDone && params.surrogates > 0
+            analyze(true);   % include the significance in the exported results
+        end
+        correlationExportResults(fullfile(folder, name), results, params, series.channelNames, edits, info.source);
+        msgbox(sprintf('Results exported to:\n%s', fullfile(folder, name)), 'Export Results');
+    end
+
+    function export_plot(plotAxes, action)
+        name = matlab.lang.makeValidName(char(plotAxes.Title.String));
+        name = name(1:min(end, 30));
+        switch action
+            case 'image'
+                [file, folder] = uiputfile({'*.png','PNG image';'*.tif','TIFF image';'*.pdf','PDF (vector)';'*.eps','EPS (vector)'}, ...
+                    'Export Image', fullfile(info.folder, [name '.png']));
+                if isequal(file, 0), return; end
+                answer = inputdlg({'Resolution (dpi, for PNG/TIFF)', 'Width (cm, blank = as shown)', ...
+                    'Height (cm, blank = as shown)', 'Font size (blank = as shown)'}, 'Export Image', 1, {'300','','',''});
+                if isempty(answer), return; end
+                options = struct('resolution', str2double(answer{1}), 'width', str2double(answer{2}), ...
+                    'height', str2double(answer{3}), 'fontSize', str2double(answer{4}));
+                for optionName = fieldnames(options)'
+                    if isnan(options.(optionName{1}))
+                        options.(optionName{1}) = [];   % blank or not a number: as shown
+                    end
+                end
+                correlationExportPlot(plotAxes, 'image', fullfile(folder, file), options);
+            case 'window'
+                correlationExportPlot(plotAxes, 'window');
+            case 'figdata'
+                [file, folder] = uiputfile({'*.fig','MATLAB figure'}, 'Save .fig and Data', fullfile(info.folder, [name '.fig']));
+                if isequal(file, 0), return; end
+                correlationExportPlot(plotAxes, 'figdata', fullfile(folder, file));
+        end
     end
 
     function read_settings()
@@ -297,6 +429,8 @@ default_segment();
         if isempty(results.channel)
             finish_time_axes(unit, unitScale);
             set(resultsTable, 'Data', {'Segment', 'too short for an analysis'});
+            results.table = {'Segment', 'too short for an analysis'};
+            no_hit_test();
             return
         end
         for k = 1:numel(results.channel)
@@ -395,6 +529,16 @@ default_segment();
         style(axSpectrum, sprintf('Frequency (1/%s)', unit), 'Power', ...
             'Periodogram (dashed: dominant period; dotted: longest period searched)');
         set(resultsTable, 'Data', rows);
+        results.table = rows;   % for Export Results
+        no_hit_test();
+    end
+
+    function no_hit_test()
+        % clicks on the curves reach their plot: its right-click menu and
+        % the peak editing and segment drag work anywhere on it
+        for ax = [axTime axAuto axCross axOffset axSpectrum]
+            set(allchild(ax), 'HitTest', 'off');
+        end
     end
 
     function finish_time_axes(unit, unitScale)

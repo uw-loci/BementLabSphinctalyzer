@@ -749,3 +749,46 @@ Process tests had always copied the image along.
 - Choosing the "Image Timepoints" view without the image shows an error dialog: the movies and results work without
   it.
 - `testPostProcessButton/postProcessWithoutOriginalImage` covers it, and fails without the fix.
+
+## Correlation Analysis window (2026-12-07, beta2, phase 2)
+
+**Entry point.** The Results window has a **Correlation Analysis** button next to the Data over time dropdown (which is
+narrower to make room). It is enabled only when the dropdown shows Instantaneous Velocity, and is disabled again when
+another result is selected or the data plot is closed.
+- It builds the velocity series of the selected image and Results_N from what the window already holds: the Peak
+  Locations sheet, the frame numbers, timePerFrame and each channel's velocity range (`correlationFeatureSeries`).
+  It then opens `openCorrelationAnalysis`.
+- Selecting another result and closing the Results window close the analysis window.
+
+**`openCorrelationAnalysis.m`** is a classic `figure` + `uicontrol` window like the rest of the app, with errors shown
+in dialogs.
+
+On the left:
+- channel checkboxes: one or two; a third is refused with a message; with one, the pair settings are off;
+- the segment in frames, with the default and the current range shown and a **Default Segment** button;
+- preprocessing, peak, pairing, correlation and significance settings, and the time unit (s or min);
+- **Run** and **Reset**;
+- a list of warnings (!) and notes.
+
+On the right:
+- the velocity of the selected channels, with the segment shaded, the peaks (triangles) and the pairs (dotted). The
+  segment can be dragged on this plot;
+- auto-correlation (the period dashed, 1/e dotted);
+- cross-correlation with the 95% surrogate band and the main peak;
+- the offset per paired cycle with its mean ± SD;
+- the periodogram (the dominant period dashed);
+- a results table.
+
+**When it computes.** Changing a setting recomputes at once without the significance test, and the table then says
+"press Run". **Run** also computes the surrogates, which takes about 2–3 s for 1000.
+
+Checked by hand on a 49-frame test analysis (velocity range [16 49], so the default segment is [17 49]). That movie
+oscillates weakly, so its numbers are only a check that the window works.
+
+`tests/testCorrelationWindow.m`:
+- the window on synthetic data: the default segment, the offset, "press Run" and then p, and five plots;
+- at most two channels, one channel, and pairs with a third channel;
+- the segment fields and drag kept in sync and clamped, and Default Segment;
+- the time unit, invalid input and Reset;
+- the button in the Results window: enabled only for Instantaneous Velocity, opening the window, the 3-frame fixture
+  reported as too short without an error, and closing with the Results window.

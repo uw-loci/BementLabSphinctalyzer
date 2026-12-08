@@ -190,7 +190,7 @@ stop the analysis of that channel: narrow the segment to avoid them.
 | Pairing window | The longest time allowed between the paired peaks of two channels (s) | blank = **auto** | See below. |
 
 **What prominence is.** Prominence is how much a peak stands out from its surroundings: how far it rises above the
-deeper of the two valleys that separate it from higher ground on either side. It is the standard definition, the one
+higher of the two valleys that separate it from higher ground on either side (the smaller of its two drops). It is the standard definition, the one
 MATLAB's `findpeaks` uses. To measure it for one peak:
 1. Walk left from the peak until you reach a point higher than the peak (or the start of the segment). The lowest
    point on the way is the left valley.
@@ -201,7 +201,7 @@ MATLAB's `findpeaks` uses. To measure it for one peak:
               P                         P = a real pulse
              / \                        prominence = P - V1 (V1 is the higher of V1, V2)
             /   \          w            w = a small wiggle on the flank of the next pulse
-   ___     /     \        /\  Q         its prominence (w - v) is small, so it is ignored
+   ___     /     \        /\  Q         its prominence (w - v) is small, so it is ignored; Q = the next pulse
       \   /       \      /  \/ \        although it is high up
        \_/         \    /  v   \
         V1          \__/         \__

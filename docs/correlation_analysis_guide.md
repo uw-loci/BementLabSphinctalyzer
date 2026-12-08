@@ -189,6 +189,44 @@ stop the analysis of that channel: narrow the segment to avoid them.
 | Min distance (frames) | The **minimum distance between two neighboring peaks**. When two peaks are closer, only the taller is kept. | 2 (adjacent frames cannot both be peaks anyway, so this rarely removes anything) | Set to about **half the expected period in frames** (e.g. 3 for a period of 6–7 frames) to remove double peaks on one pulse. Never more than the period, or real peaks are lost. |
 | Pairing window | The longest time allowed between the paired peaks of two channels (s) | blank = **auto** | See below. |
 
+**What prominence is.** Prominence is how much a peak stands out from its surroundings: how far it rises above the
+deeper of the two valleys that separate it from higher ground on either side. It is the standard definition, the one
+MATLAB's `findpeaks` uses. To measure it for one peak:
+1. Walk left from the peak until you reach a point higher than the peak (or the start of the segment). The lowest
+   point on the way is the left valley.
+2. Do the same to the right.
+3. The higher of the two valleys is the reference. **Prominence = peak height − reference.**
+
+```
+              P                         P = a real pulse
+             / \                        prominence = P - V1 (V1 is the higher of V1, V2)
+            /   \          w            w = a small wiggle on the flank of the next pulse
+   ___     /     \        /\  Q         its prominence (w - v) is small, so it is ignored
+      \   /       \      /  \/ \        although it is high up
+       \_/         \    /  v   \
+        V1          \__/         \__
+                     V2
+```
+
+Why prominence suits velocity curves:
+- **A small wiggle on the flank of a big pulse** rises only a little above its nearby dip, so it is ignored even
+  when it is high up.
+- **A real pulse** drops into a clear valley on both sides before anything higher comes, so it is counted.
+- **It doesn't depend on a baseline:** each peak is judged against its own surroundings, not against zero, so slow
+  drift matters little.
+
+Min prominence is the threshold:
+- **% of range** (default 10): that percentage of the analyzed curve's full range (highest minus lowest point in the
+  segment). It adapts to each movie's amplitude.
+- **Velocity units:** a fixed value in µm/s, for one criterion across a set of movies.
+
+To adjust it:
+- **Raise it** (e.g. 15–25%) when noise wiggles get triangles.
+- **Lower it** (e.g. 5%) when clear pulses are missed.
+- **Check by eye:** each counted peak's drop to its higher neighboring valley should be clearly larger than the noise.
+- **If no value separates pulses from noise,** smooth over 2–3 frames first, then correct the remaining few peaks by
+  hand.
+
 **How pairing works:**
 1. Each channel 1 peak may be paired with one channel 2 peak.
 2. The closest pairs in time are taken first, and each peak is used only once.

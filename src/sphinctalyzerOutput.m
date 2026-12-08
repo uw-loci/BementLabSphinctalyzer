@@ -19,6 +19,7 @@ function sphinctalyzerOutput(objarray)
     advancedOptions = struct('peakSearchingRadius',defaultPeakSearchingRadius,'velocityStartStop',[],'closingCheckpoint',[0.667 0.500 0.333],'closingCheckBasis','position', ...
         'movieFontSize',getDefaultMovieFontSize());
     dataPlotFig = [];    % handle for the floating 'Data over time' figure
+    correlationFig = []; % handle for the Correlation Analysis window
     currentExcelSavename = 'Results_1.xlsx';  % tracks which Results file is active
     xlsChannelNames = {};  % channel names read from the active Excel results file
     xlsFrameNums    = [];  % frame numbers read from column B of the active Excel results file
@@ -363,8 +364,18 @@ function sphinctalyzerOutput(objarray)
         'Style','popupmenu', ...
         'String',{'None','Peak Locations','Instantaneous Velocity','Halfwidths','AUCs','Percent Above Background','Ring Area'}, ...
         'Units','normalized', ...
-        'Position',[0.05 0.62 0.9 0.10], ...
+        'Position',[0.05 0.62 0.55 0.10], ...
         'Callback',@(h,e) runCallback(@data_over_time_selection,'Data over Time',h,e));
+    % auto- and cross-correlation of the instantaneous velocity
+    correlationButton = uicontrol('Parent',viewOptionsPanel, ...
+        'Style','pushbutton', ...
+        'String','Correlation Analysis', ...
+        'Units','normalized', ...
+        'Position',[0.62 0.625 0.33 0.09], ...
+        'Enable','off', ...
+        'Tooltip',sprintf(['Period of each channel and offset between channels from the instantaneous velocity\n' ...
+            '(peaks, auto- and cross-correlation, periodogram). Select Instantaneous Velocity first.']), ...
+        'Callback',@(h,e) runCallback(@open_correlation_analysis,'Correlation Analysis',h,e));
     % save data plot button (enabled only when a plot is active)
     saveDataPlotButton = uicontrol('Parent',viewOptionsPanel, ...
         'Style','pushbutton', ...
@@ -714,6 +725,8 @@ function sphinctalyzerOutput(objarray)
             set(saveDataPlotButton,    'Enable', 'off');
             set(showFrameAxisCheckbox, 'Enable', 'off');
             set(showFrameAxisCheckbox, 'Value',   1);
+            set(correlationButton,     'Enable', 'off');
+            close_correlation_analysis();   % it showed another result
             
         end
         axis image equal
@@ -1961,6 +1974,12 @@ function sphinctalyzerOutput(objarray)
             set(saveDataPlotButton, 'Enable', 'on');
             set(showFrameAxisCheckbox, 'Enable', 'on');
         end
+        % the correlation analysis is of the instantaneous velocity
+        if hObject.Value == 3
+            set(correlationButton, 'Enable', 'on');
+        else
+            set(correlationButton, 'Enable', 'off');
+        end
     end
 
     function show_data_over_time_plot()
@@ -2186,6 +2205,36 @@ function sphinctalyzerOutput(objarray)
         set(dataOverTimeDropdown,  'Value',   1);
         set(saveDataPlotButton,    'Enable', 'off');
         set(showFrameAxisCheckbox, 'Enable', 'off');
+        set(correlationButton,     'Enable', 'off');
+    end
+
+    function open_correlation_analysis(~, ~)
+        % instantaneous velocity of the selected image and results file
+        obj = objarray(currentObj);
+        nCh = obj.nChannels;
+        if isempty(xlsSheets) || isempty(xlsSheets{2}) || isempty(xlsFrameNums)
+            errordlg(sprintf('No valid %s to analyze.', currentExcelSavename), 'Correlation Analysis');
+            return
+        end
+        names = xlsChannelNames;
+        if numel(names) < nCh || any(cellfun(@isempty, names(1:nCh)))
+            names = obj.channelNames;
+        end
+        velocityRange = advancedOptions.velocityStartStop;
+        velocityRange = velocityRange(min(1:nCh, size(velocityRange,1)), :);
+        series = correlationFeatureSeries(xlsSheets{2}(1:nCh,:), xlsFrameNums, obj.timePerFrame, ...
+            velocityRange, names(1:nCh));
+        close_correlation_analysis();
+        correlationFig = openCorrelationAnalysis(series, struct( ...
+            'title', sprintf('%s, %s', obj.imageName, currentExcelSavename), ...
+            'colors', {obj.channelColors(1:nCh)}));
+    end
+
+    function close_correlation_analysis()
+        if ~isempty(correlationFig) && isvalid(correlationFig)
+            delete(correlationFig);
+        end
+        correlationFig = [];
     end
 
     function results_window_close_callback(~, ~)
@@ -2195,6 +2244,7 @@ function sphinctalyzerOutput(objarray)
             delete(dataPlotFig);
             dataPlotFig = [];
         end
+        close_correlation_analysis();
         delete(guiCtrl);
     end
 

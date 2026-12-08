@@ -85,6 +85,30 @@ classdef testCorrelationWindow < matlab.unittest.TestCase
             testCase.verifyEqual(getappdata(fig,'results').segment, [3 51]);
         end
 
+        function plotFollowsSettingsAndRawIsOptional(testCase)
+            fig = openCorrelationAnalysis(synthetic(2), struct('title','plot'));
+            detrend = findall(fig,'Type','uicontrol','Style','popupmenu','Tooltip','How the slow trend is removed');
+            for value = [1 4 2]
+                detrend.Value = value;
+                detrend.Callback(detrend, []);
+                results = getappdata(fig,'results');
+                markers = findall(fig,'Type','line','Marker','v');
+                testCase.verifyNumElements(markers, 2, 'One set of peak markers per channel, old ones removed');
+                for k = 1:2
+                    c = results.channel(k);
+                    shown = markers(arrayfun(@(m) isequal(sort(m.XData), sort(results.time(c.peaks.index))), markers));
+                    testCase.verifyNotEmpty(shown, sprintf('Markers of %s at its peak frames (detrend %d)', c.name, value));
+                end
+            end
+            % the raw velocity is drawn only when asked for
+            lines = @() findall(fig,'Type','line','LineWidth',1,'Marker','none','LineStyle','-');
+            testCase.verifyEmpty(lines(), 'No raw velocity by default');
+            raw = findall(fig,'Type','uicontrol','Style','checkbox','String','Show raw velocity');
+            raw.Value = 1;
+            raw.Callback(raw, []);
+            testCase.verifyNumElements(lines(), 2, 'Raw velocity of both channels');
+        end
+
         function settingsAndUnitAndReset(testCase)
             fig = openCorrelationAnalysis(synthetic(2), struct('title','settings'));
             unit = findall(fig,'Type','uicontrol','Style','popupmenu','Tooltip','Display unit');

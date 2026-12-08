@@ -66,6 +66,27 @@ classdef testCorrelationAnalysis < matlab.unittest.TestCase
             testCase.verifyEqual(results.channel(1).spectrum.dominantPeriod, testCase.Period, 'AbsTol', 4);
         end
 
+        function regularityAndCorrelationTime(testCase)
+            % r at the first auto-correlation peak, corrected for the
+            % overlap: ~1 for a perfect rhythm, lower with noise, low for
+            % noise alone; the correlation time of a rhythm is ~0.19 period
+            n = 49; dt = 6; t = (0:n-1)*dt;
+            s = RandStream('mt19937ar','Seed',1);
+            pure = correlationXcorr(sin(2*pi*t/40), [], 24, dt);
+            noisy = correlationXcorr(sin(2*pi*t/40) + 0.5*randn(s,1,n), [], 24, dt);
+            noise = correlationXcorr(randn(s,1,n), [], 24, dt);
+            testCase.verifyEqual(pure.periodR, 1, 'AbsTol', 0.05, 'A perfect rhythm');
+            testCase.verifyLessThan(noisy.periodR, pure.periodR - 0.1, 'Noise lowers it');
+            testCase.verifyGreaterThan(noisy.periodR, noise.periodR + 0.2, 'A noisy rhythm stays above noise alone');
+            testCase.verifyEqual(pure.decayTime, acos(exp(-1))/(2*pi)*40, 'AbsTol', 1, 'Correlation time ~0.19 x period');
+            % and correlationAnalyze passes it on for each channel
+            series = synthetic(1, testCase.Period, testCase.Delay, true);
+            params = correlationParameters();
+            params.surrogates = 0;
+            results = correlationAnalyze(series, params);
+            testCase.verifyGreaterThan(results.channel(1).auto.periodR, 0.5);
+        end
+
         function offsetSignFollowsChannelOrder(testCase)
             params = correlationParameters();
             params.surrogates = 0;

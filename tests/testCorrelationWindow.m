@@ -28,6 +28,7 @@ classdef testCorrelationWindow < matlab.unittest.TestCase
             table = findall(fig,'Type','uitable');
             rows = string(table.Data(:,1));
             testCase.verifyTrue(any(contains(rows,'Offset')));
+            testCase.verifyTrue(any(contains(rows,'regularity (auto-correlation at one period)')));
             testCase.verifySubstring(table.Data{strcmp(rows,'Significance (p)'),2}, 'press Run');
             press(fig, 'Run');
             table = findall(fig,'Type','uitable');

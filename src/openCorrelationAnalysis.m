@@ -256,11 +256,14 @@ default_segment();
         cla(axTime); cla(axAuto); cla(axCross); cla(axOffset); cla(axSpectrum);
         rows = {};
         hold(axTime,'on');
+        % faint: the raw velocity over the whole range (its segment mean
+        % removed, to sit near the analyzed curve), for choosing a segment
+        inSegment = series.frames >= results.segment(1) & series.frames <= results.segment(2);
         for k = 1:numel(params.channels)
             ch = params.channels(k);
-            color = info.colors{ch};
-            plot(axTime, series.time/unitScale, series.values(ch,:), '-', 'Color', color, 'LineWidth', 1.5, ...
-                'DisplayName', series.channelNames{ch});
+            raw = series.values(ch,:) - mean(series.values(ch,inSegment), 'omitnan');
+            plot(axTime, series.time/unitScale, raw, '-', 'Color', [info.colors{ch} 0.3], 'LineWidth', 1, ...
+                'HandleVisibility','off');
         end
         if isempty(results.channel)
             finish_time_axes(unit, unitScale);
@@ -270,8 +273,12 @@ default_segment();
         for k = 1:numel(results.channel)
             c = results.channel(k);
             ch = params.channels(k);
+            % the analyzed (processed) series, on which the peaks are found;
+            % markers at the peak frames (the measures use sub-sample times)
+            plot(axTime, results.time/unitScale, c.processed, '-', 'Color', info.colors{ch}, 'LineWidth', 1.5, ...
+                'DisplayName', c.name);
             if isempty(c.peaks), continue; end
-            plot(axTime, c.peaks.time/unitScale, c.raw(c.peaks.index), 'v', 'MarkerSize', 8, ...
+            plot(axTime, results.time(c.peaks.index)/unitScale, c.processed(c.peaks.index), 'v', 'MarkerSize', 8, ...
                 'MarkerFaceColor', info.colors{ch}, 'MarkerEdgeColor', 'k', 'HandleVisibility','off');
             hold(axAuto,'on');
             plot(axAuto, c.auto.lag/unitScale, c.auto.r, 'Color', info.colors{ch}, 'LineWidth', 1.5, 'DisplayName', c.name);
@@ -280,6 +287,9 @@ default_segment();
             end
             hold(axSpectrum,'on');
             plot(axSpectrum, c.spectrum.frequency*unitScale, c.spectrum.power, 'Color', info.colors{ch}, 'LineWidth', 1.5, 'DisplayName', c.name);
+            if k == 1   % periods that fit fewer than twice in the segment are not searched
+                xline(axSpectrum, 2*unitScale/(results.time(end) - results.time(1)), ':', 'HandleVisibility','off');
+            end
             if ~isnan(c.spectrum.dominantPeriod)
                 xline(axSpectrum, unitScale/c.spectrum.dominantPeriod, '--', 'Color', info.colors{ch}, 'HandleVisibility','off');
             end
@@ -295,8 +305,8 @@ default_segment();
             a = results.channel(1); b = results.channel(2);
             for p = 1:numel(results.pairs.offset)
                 ia = a.peaks.index(results.pairs.indexA(p)); ib = b.peaks.index(results.pairs.indexB(p));
-                plot(axTime, [a.peaks.time(results.pairs.indexA(p)) b.peaks.time(results.pairs.indexB(p))]/unitScale, ...
-                    [a.raw(ia) b.raw(ib)], 'k:', 'LineWidth', 1, 'HandleVisibility','off');
+                plot(axTime, results.time([ia ib])/unitScale, [a.processed(ia) b.processed(ib)], 'k:', ...
+                    'LineWidth', 1, 'HandleVisibility','off');
             end
             hold(axCross,'on');
             if ~isempty(results.significance) && significanceDone
@@ -337,7 +347,8 @@ default_segment();
         style(axAuto, sprintf('Lag (%s)', unit), 'Auto-correlation', 'Auto-correlation (dashed: period)');
         style(axCross, sprintf('Lag (%s)', unit), 'Cross-correlation', 'Cross-correlation');
         style(axOffset, sprintf('Time (%s)', unit), sprintf('Offset (%s)', unit), 'Offset per paired cycle');
-        style(axSpectrum, sprintf('Frequency (1/%s)', unit), 'Power', 'Periodogram (dashed: dominant period)');
+        style(axSpectrum, sprintf('Frequency (1/%s)', unit), 'Power', ...
+            'Periodogram (dashed: dominant period; dotted: longest period searched)');
         set(resultsTable, 'Data', rows);
     end
 
@@ -347,8 +358,8 @@ default_segment();
         patch(axTime, segmentTimes([1 2 2 1]), limits([1 1 2 2]), [1 0.9 0.5], 'FaceAlpha', 0.25, ...
             'EdgeColor','none', 'HandleVisibility','off', 'Tag','segment', 'PickableParts','none');
         ylim(axTime, limits);
-        style(axTime, sprintf('Time (%s)', unit), 'Velocity (\mum/s)', ...
-            'Instantaneous velocity (shaded: segment, drag to change; triangles: peaks; dotted: pairs)');
+        style(axTime, sprintf('Time (%s)', unit), 'Velocity, processed (\mum/s)', ...
+            'Analyzed velocity (faint: raw; shaded: segment, drag to change; triangles: peaks; dotted: pairs)');
     end
 
     function style(ax, xText, yText, titleText)

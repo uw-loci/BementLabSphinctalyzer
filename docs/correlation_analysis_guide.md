@@ -73,7 +73,7 @@ methods if you used them.
 
 **Why a visible bump may have no triangle:**
 - it is smaller than **Min prominence** (how much a peak must stand out from its surroundings);
-- it is closer than **Min distance** to a taller peak;
+- it is within **Min distance** frames of a taller peak;
 - it is the first or last point of the segment: a peak needs a lower point on both sides;
 - it was flattened by **Smoothing**.
 
@@ -186,8 +186,33 @@ stop the analysis of that channel: narrow the segment to avoid them.
 |---|---|---|---|
 | Min prominence | How much a peak must stand out from the lower points around it to count | 10 | Raise it if small noise bumps are marked; lower it if clear pulses are missed. |
 | Prominence as | **% of range** (of the analyzed segment) or **velocity units** (µm/s) | % of range | Velocity units give the same threshold for all movies; % adapts to each movie's amplitude. |
-| Min distance (frames) | The **minimum distance between two neighboring peaks**. When two peaks are closer, only the taller is kept. | 2 (adjacent frames cannot both be peaks anyway, so this rarely removes anything) | Set to about **half the expected period in frames** (e.g. 3 for a period of 6–7 frames) to remove double peaks on one pulse. Never more than the period, or real peaks are lost. |
+| Min distance (frames) | Peaks must be **more than** this many frames apart. Of two peaks this close or closer, only the taller is kept. | 2 (kept peaks are at least 3 frames apart; this removes only a small bump 2 frames from a taller one) | Set to about **half the expected period in frames** (e.g. 3 for a period of 6–7 frames) to remove double peaks on one pulse. Keep it below the period, or real peaks are lost. |
 | Pairing window | The longest time allowed between the paired peaks of two channels (s) | blank = **auto** | See below. |
+
+**How the peaks are found.** The window uses MATLAB's `findpeaks` (Signal Processing Toolbox) on the analyzed
+curve of the segment, after detrending and smoothing. Step by step:
+1. **All local maxima.** Every point higher than the point before it and at least as high as the point after it is a
+   candidate.
+   - **Flat tops:** when a top is flat (two or more equal values), the first point of the flat part is taken.
+   - **Ends:** the first and last points of the segment are never peaks, since a peak needs a lower point on both
+     sides.
+2. **Min prominence.** Each candidate's prominence is measured on the whole curve (see "What prominence is" below).
+   Candidates below Min prominence are dropped. With **% of range**, the threshold is that percentage of (highest −
+   lowest point of the analyzed curve in the segment).
+3. **Min distance.** The remaining peaks are taken from the tallest down. Each kept peak removes every smaller peak
+   within Min distance frames of it, on either side. Starting from the tallest means a small bump never removes a big
+   pulse.
+4. **Manual corrections.** Peaks removed by hand are taken out. Peaks added by hand are put in at the nearest local
+   maximum.
+5. **Sub-frame timing.** Each peak's time is refined with a parabola through the peak and its two neighbors. The
+   vertex of the parabola gives a time between frames, so periods and offsets are not limited to whole frames. A
+   flat top of two equal points is placed halfway between them.
+
+Example with Min distance 2: a pulse at frame 20 and a bump at frame 22 are 2 frames apart, so the bump is dropped.
+A pulse at frame 27 is 7 frames away and is kept.
+
+The periods are the times between neighboring peaks after these steps. Pairing between channels uses the same
+peaks.
 
 **What prominence is.** Prominence is how much a peak stands out from its surroundings: how far it rises above the
 higher of the two valleys that separate it from higher ground on either side (the smaller of its two drops). It is the standard definition, the one

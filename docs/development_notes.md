@@ -880,3 +880,29 @@ plot.
 the warnings list keeps about 8% of the panel height.
 
 **Tests:** `tests/testCorrelationExport.m`, with new `uiputfile` and `inputdlg` stubs.
+
+## Correlation Analysis guide: how the peaks are found (2026-12-08)
+
+**Request:** explain in the guide how `findpeaks` finds the peaks.
+
+**Added to the guide** (Parameters, "Peaks and pairing"): the steps `correlationPeaks` and `findpeaks` take, in order:
+1. local maxima (the first point of a flat top; never the segment's ends);
+2. the Min prominence filter, measured on the whole curve;
+3. Min distance, from the tallest peak down;
+4. manual corrections;
+5. the parabolic sub-frame time.
+
+There is also a worked example for Min distance.
+
+**Correction:** the Min distance description. In `findpeaks` a smaller peak *at* Min distance from a taller one is
+also removed (the test is inclusive), so peaks must be more than Min distance frames apart. With the default 2, kept
+peaks are at least 3 frames apart. The guide said the default "rarely removes anything"; it removes a bump 2 frames
+from a taller peak.
+
+**Checked against:**
+- the R2023b source (`findpeaks.m`: `findLocalMaxima`, `findExtents`, `findPeaksSeparatedByMoreThanMinPeakDistance`);
+- a run in MATLAB: `findpeaks([0 1 0 2 0 0 1.5 0],'MinPeakDistance',2)` gives peaks 4 and 7 (2 is dropped);
+- `findpeaks([0 1 1 0 2 0])` gives 2 (the first point of the flat top) and 5;
+- `findpeaks([3 1 2 1 3])` gives only 3 (no peaks at the ends).
+
+No code changed.

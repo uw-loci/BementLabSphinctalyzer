@@ -843,3 +843,40 @@ results table lists the added and removed peaks per channel.
 
 `testCorrelationWindow/manualPeakCorrection` covers removing and restoring a peak, adding a peak missed at a high
 prominence (clicked 2 s off and snapped), edits kept across a segment change, and Restore Auto-Detection.
+
+## Correlation Analysis: saving settings and exporting (2026-12-07, beta2, phase 4)
+
+**`correlationParameterFile`** writes and reads a "parameters" sheet: one setting per row, the name in column A and
+the values from column B, like `parameters_post.xlsx`.
+- **What it holds:** channels (by name), segment, all settings, and the manual peak edits per channel name.
+- **Reading is by name,** so files with missing or reordered rows still load, with defaults for missing settings.
+  Channels and edits are matched by channel name.
+- **In the window:**
+  - Save Parameters writes `sphincRedo/correlation_parameters.xlsx`, for this image or all images in the Results
+    window. Edits are saved for this image only.
+  - Load Parameters reads any such file.
+  - The window loads the file automatically when it opens. The Results window passes the folder, the source
+    Results_N.xlsx, the results name and all images' folders.
+
+**`correlationExportResults`** writes `Correlation_Results_N_<ch1>-<ch2>.xlsx` (Export Results; the significance is
+computed first if needed) with four sheets:
+- results (the table as shown);
+- periods (per cycle);
+- offsets (per paired cycle);
+- parameters (the rows above plus software version, date and source).
+
+All times are in seconds.
+
+**`correlationExportPlot`**, from a right-click menu on each of the five plots:
+- **an image** through `print`: PNG/TIFF at a dpi, or PDF/EPS vector, with an optional width, height (cm) and font
+  size. `exportgraphics` was tried first, but it crops the margins, so a plot set to 10 cm came out about 9 cm;
+- **"Edit in New Window",** a copy in a normal figure;
+- **a `.fig` plus a CSV** of every plotted line (series, x, y).
+
+The plotted curves no longer catch clicks (`HitTest off`), so the menu, peak editing and dragging work anywhere on a
+plot.
+
+**Layout:** the settings panel rows are slightly more compact to make room for the new buttons. With three channels
+the warnings list keeps about 8% of the panel height.
+
+**Tests:** `tests/testCorrelationExport.m`, with new `uiputfile` and `inputdlg` stubs.

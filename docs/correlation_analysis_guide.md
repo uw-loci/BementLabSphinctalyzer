@@ -247,6 +247,38 @@ for example a missed peak in the other channel.
 | Surrogate method | **Phase randomization** or **Circular shift** (see below) | Phase randomization | Keep phase randomization for short rhythmic series; circular shift is for comparison or long, irregular recordings. |
 | Time unit | s or min for all times in plots and table | s | Display only. |
 
+## Saving settings and exporting
+
+**Save Parameters** writes the settings to `correlation_parameters.xlsx` in the image's `sphincRedo` folder.
+- **What is saved:** channels, segment, preprocessing, peak, pairing, correlation and significance settings, the time
+  unit, and the manual peak edits.
+- **The format:** one setting per row (name in column A, values from column B), like `parameters_post.xlsx`. It can
+  be read and edited in Excel.
+- **When it is used:** the window loads this file automatically when it opens for that image.
+- **For several images,** choose **This image** or **All images** (all images in the Results window). Manual peak
+  edits belong to one movie and are saved for this image only.
+- **Load Parameters** reads settings from any `correlation_parameters.xlsx` or exported results file. Channels are
+  matched by name.
+
+**Export Results** saves `Correlation_Results_N_<channel 1>-<channel 2>.xlsx` in the `sphincRedo` folder (you can
+choose another place). It computes the significance first if it is not done yet. The sheets:
+- **results:** the results table as shown;
+- **periods:** each peak-to-peak interval per channel (start time, period);
+- **offsets:** each paired cycle (the times of both peaks, and the offset);
+- **parameters:** all settings and manual peak edits, the software version, the date and the source `Results_N.xlsx`.
+  With these, a result can be reproduced and described in the methods.
+
+All times in the file are in seconds, whatever the display unit.
+
+**Exporting a plot:** right-click any of the five plots.
+- **Export Image...:** PNG or TIFF (with a resolution in dpi), or PDF or EPS (vector, for Illustrator). You can set
+  the width and height in cm and the font size for a journal figure; blank keeps the plot as shown. The image has
+  exactly the size you set.
+- **Edit in New Window:** opens a copy of the plot in a normal MATLAB figure, to change anything with MATLAB's tools
+  and save it yourself. This gives full control over the look, for example the legend position.
+- **Save .fig and Data (CSV)...:** saves the plot as a MATLAB `.fig`, and every plotted curve as a CSV next to it
+  (columns: series, x, y), for replotting in Prism or Origin.
+
 ## Significance: what the surrogates are
 
 A **surrogate** is a fake version of channel 2 that keeps its character but has **no real timing relationship to
